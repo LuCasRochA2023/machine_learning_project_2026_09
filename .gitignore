@@ -1,0 +1,28 @@
+# Datasets
+data/
+datasets/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Machine learning artifacts
+artifacts/
+models/
+checkpoints/
+outputs/
+*.pkl
+*.pickle
+*.joblib
+*.h5
+*.pt
+*.pth
+*.onnx
+
+# macOS
+.DS_Store

@@ -5,5 +5,5 @@
 ### Authors
 
 - Lucas Carvalho da Rocha: 20260526
-- Saad Dennoun22: 20260529
+- Saad Dennoun: 20260529
 - Lucas Monteiro Tobias 20260614

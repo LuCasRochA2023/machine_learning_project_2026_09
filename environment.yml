@@ -5,6 +5,10 @@ channels:
   - defaults
 
 dependencies:
+- pip:
+  - pyzmq==27.2.0
+  - category-encoders
+  - stack-data==0.6.3
   - appnope==1.0.0
   - asttokens==3.0.2
   - comm==0.2.3

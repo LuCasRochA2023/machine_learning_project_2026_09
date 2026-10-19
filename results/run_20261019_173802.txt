@@ -1,0 +1,13 @@
+Run: 20261019_173802
+Model: logistic_regression  params={'max_iter': 2000}
+Preprocessing: encoder=target  scaler=robust
+CV: 5 stratified folds  shuffle=True  random_state=42  metric=accuracy
+Held-out test set: size=0.2  random_state=42  (evaluated after final fit)
+============================================================
+
+
+Final model: logistic_regression refit on all 3143 development rows.
+
+Held-out test set: 786 rows; excluded from training.
+Test accuracy: 0.6870
+Predictions saved to: results/predictions_20261019_173802.csv

@@ -1,0 +1,11 @@
+Run: 20261019_173524
+Model: logistic_regression  params={'max_iter': 2000}
+Preprocessing: encoder=target  scaler=robust
+CV: 5 stratified folds  shuffle=True  random_state=42  metric=accuracy
+Locked test set: size=0.2  random_state=42  (not evaluated)
+============================================================
+
+
+Final model: logistic_regression refit on all 3143 development rows.
+
+Locked test set: 786 rows set aside, not evaluated. Development set: 3143 rows.

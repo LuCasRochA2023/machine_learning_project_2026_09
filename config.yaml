@@ -2,10 +2,9 @@
 # Nothing here is hardcoded in the source files below -- everything tunable lives in this one place.
 data:
   path: "data/train_cleaned.csv"
-  target: "two_year_recid"
+  target: "repeat_purchase_90d"
   sensitive_attr: "race"          # excluded from model features, used only to audit fairness
-  # id and COMPAS's own scores are excluded from model features.
-  drop_columns: ["id", "decile_score", "score_text"]
+  drop_columns: ["customer_id", "purchase_date", "ID"]
 
 test_set:
   size: 0.2
@@ -33,8 +32,6 @@ diagnostics:
     juv_fel_count: {min: 0}
     priors_count: {min: 0, max: 60}
   placeholder_tokens: ["", "-", "?", "N/A", "NA", "n/a", "na"]
-  uvenile_total"]
-
 # The preprocessing recipe (week 4 -- see Practical/W4/notebooks/02_preprocessing.ipynb). Every step here is
 # FITTED on training rows only, inside the model's Pipeline. Encoder and scaler are chosen by hand for now
 # (reasons below).

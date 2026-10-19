@@ -1,0 +1,73 @@
+# Baseline pipeline configuration.
+# Nothing here is hardcoded in the source files below -- everything tunable lives in this one place.
+data:
+  path: "data/train_cleaned.csv"
+  target: "two_year_recid"
+  sensitive_attr: "race"          # excluded from model features, used only to audit fairness
+  # id and COMPAS's own scores are excluded from model features.
+  drop_columns: ["id", "decile_score", "score_text"]
+
+test_set:
+  size: 0.2
+  random_state: 42
+
+
+# Week 4: how models are evaluated -- stratified k-fold cross-validation on the
+# development set (everything except the locked test set). Same random_state = same folds on
+# every run, for every model, so comparisons are like-for-like.
+cv:
+  n_splits: 5
+  shuffle: true
+  random_state: 42
+  scoring: "accuracy"   # one metric for now, so numbers compare directly with weeks 2-3
+  n_jobs: 1             # folds fitted in parallel; -1 = all cores (only pays off for slow models, e.g. random forest)
+
+# The week 3 diagnosis, written down as cleaning rules (found in Practical/W3/notebooks/01_eda_introduction.ipynb).
+# clean_dataset() in src/preprocessing.py reads everything below, so it never hardcodes COMPAS's column names.
+diagnostics:
+  id_column: "id"
+  numeric_text_columns: ["priors_count", "prior_offenses"]
+  validity_rules:
+    age: {min: 18, max: 100}
+    decile_score: {min: 1, max: 10}
+    juv_fel_count: {min: 0}
+    priors_count: {min: 0, max: 60}
+  placeholder_tokens: ["", "-", "?", "N/A", "NA", "n/a", "na"]
+  uvenile_total"]
+
+# The preprocessing recipe (week 4 -- see Practical/W4/notebooks/02_preprocessing.ipynb). Every step here is
+# FITTED on training rows only, inside the model's Pipeline. Encoder and scaler are chosen by hand for now
+# (reasons below).
+preprocessing:
+  encoder: "target"      # winner of the 4x4 empirical grid (onehot/ordinal/count/target x none/standard/minmax/robust),
+  scaler: "robust"                  # median/IQR: the few extreme counts (e.g. priors_count) don't set the scale for everyone
+
+  numeric_features: ["age", "juv_fel_count", "juv_misd_count", "juv_other_count", "priors_count"]
+  categorical_features: ["sex", "age_cat", "c_charge_degree"]
+
+  # MNAR-diagnosed columns (see diagnostics above / the EDA notebook's mechanism test) get an
+  # extra "_was_missing" flag alongside their imputed value, so the model can still see the
+  # pattern even though the fill itself is just a median/mode
+  mnar_indicator_sources: ["priors_count", "c_charge_degree"]
+  random_state: 42
+
+  imputation:
+    numeric_strategy: "median"        # applies to age, juv_fel_count, juv_misd_count, juv_other_count, priors_count
+    categorical_strategy: "most_frequent"   # applies to sex, age_cat, c_charge_degree
+
+model:
+  type: "logistic_regression"
+  params:
+    # bumped from 1000 -- with this week's encoder/scaler pair in place, 1000 iterations
+    # was cutting lbfgs off before it converged (a ConvergenceWarning, not a real problem,
+    # but worth just giving it enough room rather than living with the warning)
+    max_iter: 2000
+  # Random Forest example -- swap the two lines above for these to run it:
+  # type: "random_forest"
+  # params:
+  #   n_estimators: 300
+  #   random_state: 42   # forests are random (bootstrap rows + random feature subsets): fix the seed
+  #   n_jobs: -1         # use every CPU core -- the trees are independent, so they train in parallel
+
+output:
+  results_dir: "results" 

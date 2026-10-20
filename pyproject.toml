@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "project"
+version = "0.1.0"
+description = "90-Day Repeat Purchase Prediction — NOVA IMS ML 2026/27"
+requires-python = ">=3.13.5,<3.14"
+# Runtime pins mirror the course environment (environment.yml); scripts/envsync.py keeps the two in step.
+dependencies = [
+    "category-encoders==2.8.1",
+    "joblib==1.5.3",
+    "matplotlib==3.11.0",
+    "numpy==2.4.6",
+    "openpyxl==3.1.5",
+    "pandas==3.0.3",
+    "pandera>=0.34.1",
+    "pydantic-settings>=2.16.0",
+    "scikit-learn==1.9.0",
+    "scipy==1.18.0",
+    "seaborn==0.13.2",
+]
+
+[dependency-groups]
+dev = [
+    # notebook stack, pinned as in the course environment
+    "ipykernel==6.30.1",
+    "jupyter==1.1.1",
+    "notebook==7.4.5",
+    "pytest==9.1.1",
+    # tooling (versions resolved in uv.lock)
+    "ruff",
+    "nbstripout",
+    "hypothesis",
+    "jupytext",
+    "pdfplumber>=0.11.10",
+    "pymupdf>=1.28.2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "scripts"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # rewritten references are longer

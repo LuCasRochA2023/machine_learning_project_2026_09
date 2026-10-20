@@ -1,0 +1,6 @@
+{
+  "name": "logistic_regression",
+  "params": {
+    "C": 0.1
+  }
+}

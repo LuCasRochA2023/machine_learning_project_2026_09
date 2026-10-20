@@ -21,7 +21,7 @@ Data Science with Advanced Analytics (NOVA IMS, MSc DSAA-BA 2026/27) · Machine 
 **What changes for you**
 - Every number in the 18 Oct PDF changed; the margin over the baseline (about 0.02 F1) is the evidence, not the raw F1.
 - Learn the three cleaning rules, the date-cut folds with the ≥ 150 / ≥ 2 rule, and the selection inside the inner folds before the oral defence.
-- Version04 replaces Version02 on Kaggle.
+- Version04 is on Kaggle as the reference score of this code; the team picks the final submission together.
 
 **What to do now**
 1. Run `make setup && make reproduce` once, so your machine is ready (about 6 minutes).
@@ -63,7 +63,7 @@ Each slot owner leads the questions on that part; every member still answers que
 - Hand-in: notebook + 2-page PDF (`Homework_Group31.*`) and a Kaggle CSV, by 26.10.2026 17:59. Briefs: `docs/brief/`.
 
 ## Data dictionary
-Files are in `data/raw/`. These are the Kaggle competition files, committed for team use only, so the repository must stay private. `data/sample/` is a small deterministic subset for tests and `make reproduce`.
+The four Kaggle competition files go in `data/raw/`, which is not committed (`data/` is gitignored): download them from the competition page. `data/sample/` is a small deterministic subset, committed for the tests and `make reproduce`.
 
 | File | Rows × columns | Content |
 |---|---|---|
@@ -93,12 +93,12 @@ Column groups of `train.csv` / `test.csv` (grouping as in the project brief):
 Requirements: [uv](https://docs.astral.sh/uv/), GNU make, bash (Git Bash on Windows). `make deliver` additionally needs pandoc and a LaTeX engine.
 
 ```bash
-git clone <repository-url> ml-repeat-purchase-group31 && cd ml-repeat-purchase-group31
+git clone <repository-url> && cd machine_learning_project_2026_09
 make setup        # locked environment from uv.lock + notebook output stripping
 make reproduce    # clean-tree check, lint, tests, full run on data/sample -> reports/sample/
 ```
 
-Full data (`data/raw/`), in this order:
+Full data (the four Kaggle files in `data/raw/`), in this order:
 
 ```bash
 make data           # cleaning audit -> reports/clean_audit.md

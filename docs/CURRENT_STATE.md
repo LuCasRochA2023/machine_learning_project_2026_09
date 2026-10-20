@@ -7,7 +7,7 @@
 - No fold predicts everyone positive any more; the most extreme fold predicts 95 % positive.
 - Feature selection now refits its preprocessing inside every inner fold; 11 features survive.
 - Logistic regression and random forest tie (0.7404 vs 0.7402); logistic regression stays for explainability.
-- The tuned model (nested F1 0.7483) is Version04, which replaces Version02 on Kaggle.
+- The tuned model (nested F1 0.7483) is Version04, the reference score on Kaggle; the final submission is a team choice.
 
 ## Do next
 - Learn the four fixes in §3: an examiner can ask what was wrong before and why the new rule is right.

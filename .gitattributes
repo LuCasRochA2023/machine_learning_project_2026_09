@@ -1,4 +1,0 @@
-* text=auto eol=lf
-*.ps1 text eol=crlf
-# Kaggle files keep their original CRLF bytes.
-data/raw/*.csv -text

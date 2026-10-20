@@ -13,7 +13,7 @@
 - Never tune anything to recover the old 0.7437.
 
 ## Do next
-- Upload `Version04` to Kaggle and select it as the final submission.
+- Upload `Version04` to Kaggle as a reference score; the team selects the final submission together.
 - Hand in the three `Homework_Group31.*` files on Moodle before Mon 26 Oct 2026 17:59.
 
 How to read: one section per change, with the rule that is fixed and the test that proves it; the deferred points come last.

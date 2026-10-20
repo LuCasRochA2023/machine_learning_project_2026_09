@@ -19,7 +19,7 @@ Machine Learning (NOVA IMS, MSc DSAA-BA 2026/27), homework, Group 31.
 **Where we are**
 - The four methodological errors of the 18 Oct version are fixed in this code, and every number is re-measured on `data/raw`.
 - The fixed version beats the "everyone repeats" baseline on the same rows (0.7404 vs 0.7215), so it is the version handed in on Mon 26 Oct 17:59.
-- What was wrong and what the code does now: `docs/CURRENT_STATE.md` §3; the rules and their tests: `docs/PLANNED_CHANGES.md`.
+- What was wrong and what the code does now: `docs/CURRENT_STATE.md` §3; the rules and their tests: `docs/CHANGES.md`.
 
 **What changes for you**
 - Every number in the 18 Oct PDF changed; the margin over the baseline (about 0.02 F1) is the evidence, not the raw F1.
@@ -40,7 +40,7 @@ Machine Learning (NOVA IMS, MSc DSAA-BA 2026/27), homework, Group 31.
 | 19 Oct | External review; fixes approved |
 | 20 Oct | Fixes merged, numbers re-measured, Version04 written |
 | 26 Oct 17:59 | Final hand-in (Moodle) and Kaggle final submission |
-| after 26 Oct | The "Later" items in `docs/PLANNED_CHANGES.md` |
+| after 26 Oct | The "Later" items in `docs/CHANGES.md` |
 
 ## Team
 | Name | Student no. | Slot |
@@ -135,7 +135,7 @@ Submissions in `reports/submissions/`: `Version04` uses the tuned model of this 
 - `notebooks/1.0-la-homework.ipynb`: the homework notebook (graded items 1–4), outputs stripped.
 - `scripts/`: sample builder, figure, benchmark, environment check, hand-in assembler.
 - `reports/`: measured results, figure, submissions, hand-in files.
-- `docs/`: `DESIGN.md` (choices, contracts, design notes 3a–3c, examiner questions), `CURRENT_STATE.md`, `PLANNED_CHANGES.md`, `AI_USE.md`, `brief/` (course briefs; copies with invisible white text removed, pages otherwise identical; the official files are on the course Moodle page).
+- `docs/`: `DESIGN.md` (choices, contracts, design notes 3a–3c, examiner questions), `CURRENT_STATE.md`, `CHANGES.md`, `AI_USE.md`, `brief/` (course briefs; copies with invisible white text removed, pages otherwise identical; the official files are on the course Moodle page).
 
 ## AI use
 See `docs/AI_USE.md`.

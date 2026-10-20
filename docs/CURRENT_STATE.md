@@ -95,4 +95,4 @@ Submissions: `Version01` and `Version03` are byte-identical (untuned, C = 1); `V
 - The margin over the baseline is about 0.02 F1; folds 1 and 2 still predict over 90 % positive.
 - Features kept per fold range from 5 to 26, so the selection is unstable on the early, small folds.
 - Random forest is within 0.0002 of logistic regression; the choice rests on explainability, not on score.
-- The points deferred until after the hand-in are listed in `docs/PLANNED_CHANGES.md`, *Later*.
+- The points deferred until after the hand-in are listed in `docs/CHANGES.md`, *Later*.

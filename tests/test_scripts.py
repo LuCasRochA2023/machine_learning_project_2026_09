@@ -72,6 +72,14 @@ def test_envsync_missing_lock_entry_raises(tmp_path: Path) -> None:
 deliver = _load("deliver")
 
 
+def test_deliver_handout_falls_back_to_features_md(tmp_path: Path) -> None:
+    (tmp_path / "reports").mkdir()
+    idea = deliver.Idea(task="homework", group="Group_31", prefix="ML")
+    assert deliver.handout_md(tmp_path, idea) == tmp_path / "reports" / "features.md"
+    (tmp_path / "reports" / "homework.md").write_text("x", encoding="utf-8")
+    assert deliver.handout_md(tmp_path, idea) == tmp_path / "reports" / "homework.md"
+
+
 def test_deliver_standalone_stem() -> None:
     named = deliver.Idea(task="t", group="Group_31", prefix="ML", handout_name="Homework_Group31")
     plain = deliver.Idea(task="t", group="Group_31", prefix="ML")

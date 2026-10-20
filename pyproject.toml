@@ -49,6 +49,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py313"
+extend-exclude = ["reports/handin"]  # hand-in files stay byte-identical
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

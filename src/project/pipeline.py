@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -81,6 +82,19 @@ def prepare(data_dir: Path, settings: Settings) -> Prepared:
     )
 
 
+def primary_groups(prep: Prepared, settings: Settings) -> pd.Series:
+    """Group labels the primary splitter cuts on: customers for ``group``, dates otherwise.
+
+    Args:
+        prep: Prepared matrices.
+        settings: Provides the primary splitter choice.
+
+    Returns:
+        The customer or date series aligned with ``prep.x``.
+    """
+    return prep.customers if settings.primary_splitter == "group" else prep.dates
+
+
 def run_oof(
     prep: Prepared,
     settings: Settings,
@@ -89,14 +103,25 @@ def run_oof(
 ) -> RunResult:
     """Run the nested OOF loop on the primary (and optionally secondary) splitter.
 
-    Feature selection runs inside every outer fold; the secondary run is skipped when only the
-    consensus features and τ are needed (``predict``).
+    Args:
+        prep: Prepared train and test matrices.
+        settings: Seed, tables and splitter parameters.
+        with_secondary: Also run the group splitter; False when only consensus and τ are needed.
+        factory: Estimator factory (None = logistic regression); selection runs in every fold.
+
+    Returns:
+        The primary and optional secondary OOF results, consensus features and pooled τ.
     """
     selector = partial(select_features, settings=settings)
-    primary_groups = prep.customers if settings.primary_splitter == "group" else prep.dates
     args = (prep.x, prep.y)
     primary = oof_predict(
-        *args, primary_splitter(settings), primary_groups, prep.dates, settings, selector, factory
+        *args,
+        primary_splitter(settings),
+        primary_groups(prep, settings),
+        prep.dates,
+        settings,
+        selector,
+        factory,
     )
     secondary = None
     if with_secondary:
@@ -111,7 +136,15 @@ def run_oof(
 
 
 def threshold_lines(res: RunResult, settings: Settings) -> list[str]:
-    """Return the ``measured:`` lines for the design-note-3c thresholds."""
+    """Return the ``measured:`` lines for the design-note-3c thresholds.
+
+    Args:
+        res: Result of ``run_oof``.
+        settings: Provides the threshold values quoted in the lines.
+
+    Returns:
+        One ``measured:`` line per threshold quantity.
+    """
     taus = res.primary.thresholds
     seen = ~np.isnan(res.primary.proba)
     base = baseline_f1(res.y.to_numpy()[seen])
@@ -137,21 +170,40 @@ def threshold_lines(res: RunResult, settings: Settings) -> list[str]:
 
 
 def write_oof_report(res: RunResult, lines: list[str], out: Path) -> None:
-    """Write ``oof.md``: measured lines, per-fold τ and retained counts, consensus features."""
+    """Write ``oof.md``: measured lines, per-fold τ and retained counts, consensus features.
+
+    Args:
+        res: Result of ``run_oof``.
+        lines: The ``measured:`` lines from ``threshold_lines``.
+        out: Destination file.
+    """
     body = ["# Out-of-fold evaluation", "", "## Measured", ""]
     body += [f"- {line}" for line in lines]
     body += ["", "## Primary folds", ""]
-    body += ["| fold | tau | features kept | predicted positive |", "|---|---|---|---|"]
-    folds = zip(res.primary.thresholds, res.primary.selected, res.primary.pred_share, strict=True)
-    for k, (tau, cols, share) in enumerate(folds):
-        body.append(f"| {k + 1} | {tau:.2f} | {len(cols)} | {share:.2f} |")
+    p = res.primary
+    body += ["| fold | train rows | inner folds | tau | features kept | predicted positive |"]
+    body += ["|---|---|---|---|---|---|"]
+    folds = zip(p.train_rows, p.inner_folds, p.thresholds, p.selected, p.pred_share, strict=True)
+    for k, (rows, inner, tau, cols, share) in enumerate(folds):
+        body.append(f"| {k + 1} | {rows} | {inner} | {tau:.2f} | {len(cols)} | {share:.2f} |")
+    body += ["", f"measured: block_rows = {list(p.block_rows)}"]
     body += ["", f"Pooled OOF threshold (final model): {res.tau:.2f}", ""]
     body += ["## Consensus features", ""] + [f"- {c}" for c in res.features]
     out.write_text("\n".join(body) + "\n", encoding="utf-8")
 
 
 def run(data_dir: Path, out_dir: Path, settings: Settings) -> RunResult:
-    """Execute the whole pipeline and write the reports into ``out_dir``."""
+    """Execute the whole pipeline and write the reports into ``out_dir``.
+
+    Args:
+        data_dir: Directory holding the raw files.
+        out_dir: Directory for ``oof.md`` and ``feature_importance.md``.
+        settings: Seed, tables and splitter parameters.
+
+    Returns:
+        The OOF run result.
+    """
+    start = time.perf_counter()
     prep = prepare(data_dir, settings)
     res = run_oof(prep, settings)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -159,11 +211,12 @@ def run(data_dir: Path, out_dir: Path, settings: Settings) -> RunResult:
     for line in lines:
         LOG.info(line)
     write_oof_report(res, lines, out_dir / "oof.md")
-    groups = prep.customers if settings.primary_splitter == "group" else prep.dates
+    groups = primary_groups(prep, settings)
     table = permutation_report(
         prep.x, prep.y, primary_splitter(settings), groups, res.features, settings
     )
     write_importance_report(table, out_dir / "feature_importance.md")
+    LOG.info("measured: wall time = %.1f s", time.perf_counter() - start)
     return res
 
 

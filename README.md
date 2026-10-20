@@ -14,66 +14,50 @@ Machine Learning (NOVA IMS, MSc DSAA-BA 2026/27), homework, Group 31.
 
 **Predict whether a purchase is followed by another purchase of the same customer within 90 days; score F1 on the positive class with hard 0/1 labels.**
 
-## Project status (19 Oct 2026)
+## Project status (20 Oct 2026)
 
 **Where we are**
-- Handed in on 18 Oct: notebook, 2-page PDF, Kaggle CSV (Version02, tuned model). This repository is exactly that version.
-- An external review found four methodological errors in it (list below). None is fixed in this code yet.
-- The fixes are being implemented and reviewed now; they land in one update by Fri 24 Oct 18:00. If they are not ready by then, the 18 Oct files are handed in unchanged on Mon 26 Oct 17:59.
-
-**What you can trust today**
-
-| Item | Status | Note |
-|---|---|---|
-| Cleaning rules | stands | extended by R3 |
-| Customer join and features | stands | — |
-| Validation design (time-ordered blocks, 90-day embargo) | stands | block cutting changes with R2 |
-| Feature-selection method (filter + RFECV with noise controls) | method stands | implementation leaks (R1) |
-| Logistic regression as the model | stands | — |
-| OOF F1 0.7437 vs baseline 0.7211 | provisional | re-measured after the fixes; may fall |
-| Kaggle Version02 | current upload | replaced by Version04 after the fixes |
-| Notebook and PDF | 18 Oct version | rewritten after the fixes |
-
-**What is wrong**
-
-| Error | What happens in the code | Why it matters | Fix |
-|---|---|---|---|
-| R1 Selection leak | Preprocessing is fitted on the whole training fold before the inner selection folds split it, and RFECV is scored at a fixed 0.5 cut-off. | The 22 features and the 0.7437 may be optimistic. | Refit preprocessing inside every inner fold, score with average precision, and compare each feature with the noise controls on one scale. |
-| R2 Degenerate first fold | Blocks are cut by row count and fold 1's threshold is tuned on the smallest inner folds, so τ collapses to 0.03 and the fold predicts everyone positive. | That fold adds the constant baseline to the pooled score, not evidence. | Cut blocks on dates, validate a fold only with ≥ 150 training rows and ≥ 2 inner folds, and report rows per fold. |
-| R3 Unhandled inconsistencies | Prior mean/max values exceed the prior total, `spend_365d` is missing or outside its window, and first-time buyers get repeat-buyer medians. | The model learns from impossible values. | Three cleaning rules: blank impossible values, clamp `spend_365d` after imputation, zero-fill first buyers with an indicator. |
-| R4 Wrong scales | KNN distances and mutual information treat one-hot and indicator columns as continuous. | The KNN score and the mutual-information ranking are distorted. | KNN on standardised numeric columns only; mutual information gets a discrete-column mask. |
-
-Details and tests for each fix: `docs/PLANNED_CHANGES.md`; why each one is wrong: `docs/CURRENT_STATE.md` §3.
+- The four methodological errors of the 18 Oct version are fixed in this code, and every number is re-measured on `data/raw`.
+- The fixed version beats the "everyone repeats" baseline on the same rows (0.7404 vs 0.7215), so it is the version handed in on Mon 26 Oct 17:59.
+- What was wrong and what the code does now: `docs/CURRENT_STATE.md` §3; the rules and their tests: `docs/PLANNED_CHANGES.md`.
 
 **What changes for you**
-- Every number in this README and in the PDF will change. Expect the F1 to fall slightly; the margin over the baseline is the evidence, not the raw F1.
-- The three cleaning rules and the new fold layout must be re-learned before the oral defence.
+- Every number in the 18 Oct PDF changed; the margin over the baseline (about 0.02 F1) is the evidence, not the raw F1.
+- Learn the three cleaning rules, the date-cut folds with the ≥ 150 / ≥ 2 rule, and the selection inside the inner folds before the oral defence.
 - Version04 replaces Version02 on Kaggle.
-- The per-fold table in `reports/oof.md` gains the columns "train rows" and "inner folds".
 
 **What to do now**
 1. Run `make setup && make reproduce` once, so your machine is ready (about 6 minutes).
-2. Read `docs/CURRENT_STATE.md` §3 and be able to explain each of the four errors in one sentence.
+2. Take one slot in the table below and be able to derive every item in it.
 3. Read `docs/DESIGN.md`, "Questions an examiner will ask".
-4. Do not change `src/`, `tests/` or the notebook until the fix update is merged; open an issue instead.
-5. After the merge: re-read `docs/PLANNED_CHANGES.md` and compare the new numbers with the old ones below (this section is then kept as "Before the fixes").
+4. Change `src/`, `tests/` or the notebook only through a pull request.
 
 **Timeline**
 
 | Date | Event |
 |---|---|
-| 18 Oct | Hand-in v1 (this code) |
+| 18 Oct | Hand-in v1 |
 | 19 Oct | External review; fixes approved |
-| by 24 Oct 18:00 | Fix update merged, numbers re-measured, Version04 uploaded |
-| 26 Oct 17:59 | Final hand-in: the fixed version, or the 18 Oct files if the merge slipped |
+| 20 Oct | Fixes merged, numbers re-measured, Version04 written |
+| 26 Oct 17:59 | Final hand-in (Moodle) and Kaggle final submission |
 | after 26 Oct | The "Later" items in `docs/PLANNED_CHANGES.md` |
 
 ## Team
-| Name | Student no. | Main responsibilities |
+| Name | Student no. | Slot |
 |---|---|---|
-| Leo Abert | to be added | data preparation |
+| Leo Abert | 20260574 | to be agreed |
+| Lucas Carvalho da Rocha | 20260526 | to be agreed |
+| Saad Dennoun | 20260529 | to be agreed |
+| Lucas Monteiro Tobias | 20260614 | to be agreed |
 
-Each member adds one row: name, student no., responsibilities (to be agreed).
+Each slot owner leads the questions on that part; every member still answers questions on every part (project brief).
+
+| Slot | Owns | Must be able to derive |
+|---|---|---|
+| 1 | validation design | why time blocks, why 90 days, the ≥ 150 / ≥ 2 fold rule, GroupKFold as the pessimistic check, pooled vs mean F1 |
+| 2 | cleaning and preprocessing | sentinel/negative → missing, window clamp, median + indicator + first-buyer zero, log1p, scaling, one-hot with rare levels |
+| 3 | feature selection | Spearman + MI, RFE with CV, RMS per source, shadow controls, consensus, permutation importance |
+| 4 | model and metric | logistic regression, C grid on ROC-AUC, F1 and the $2p/(1+p)$ baseline, nested cutoff, the six-algorithm line |
 
 ## Task
 - Target: `repeat_purchase_90d`: 1 if the same customer buys again within the next 90 days, else 0. It exists in `train.csv` only.
@@ -129,28 +113,28 @@ make deliver        # executed notebook, standalone notebook, zip and 2-page PDF
 
 `make help` lists every target. The hand-in settings (group name, file stems, page cap, row counts) are in `handin.yml`.
 
-## Results of the 18 Oct version (before the fixes)
+## Results
 Measured on `data/raw`, time-ordered primary splitter, pooled out-of-fold:
 
-| Measure | Value |
-|---|---|
-| OOF F1, primary (time-ordered blocks, 90-day embargo) | 0.7437 |
-| Constant-positive F1 on the same rows | 0.7211 |
-| OOF F1, secondary (customer-disjoint GroupKFold) | 0.7509 |
-| Nested tuned F1 (logistic regression, C = 0.1) | 0.7472 |
-| Consensus features | 22 |
-| τ per outer fold | 0.03, 0.38, 0.45, 0.35, 0.36 |
+| Measure | After the fixes | 18 Oct version |
+|---|---|---|
+| OOF F1, primary (time-ordered blocks, 90-day embargo) | 0.7404 | 0.7437 |
+| Constant-positive F1 on the same rows | 0.7215 | 0.7211 |
+| OOF F1, secondary (customer-disjoint GroupKFold) | 0.7489 | 0.7509 |
+| Nested tuned F1 (logistic regression) | 0.7483 | 0.7472 |
+| Consensus features | 11 | 22 |
+| τ per outer fold | 0.27, 0.22, 0.47, 0.35, 0.34 | 0.03, 0.38, 0.45, 0.35, 0.36 |
 
-Fold 1 predicts 100 % positive. `docs/CURRENT_STATE.md` explains why and lists the other known weaknesses. `docs/PLANNED_CHANGES.md` gives the fixes due before the hand-in.
+The 18 Oct fold 1 predicted 100 % positive; after the fixes every fold predicts between 58 % and 95 % positive. Per-fold detail and the algorithm comparison: `docs/CURRENT_STATE.md` §2.
 
-Submissions in `reports/submissions/`: `Version01` and `Version03` are identical (untuned logistic regression); `Version02` uses the tuned model (C = 0.1). The handed-in PDF of 18 Oct is `reports/handin/Homework_Group31.pdf`.
+Submissions in `reports/submissions/`: `Version04` uses the tuned model of this code; `Version02` the tuned model of 18 Oct; `Version01` and `Version03` are identical (untuned logistic regression). The hand-in files are in `reports/handin/`.
 
 ## Layout
 - `src/project/`: package: loading and validation (`data`), cleaning audit (`audit`), features, splitters, preprocessing and model (`model`), feature selection (`select`), out-of-fold run (`pipeline`), algorithm comparison, prediction, settings (`config`).
-- `tests/`: pytest suite, including the contract tests C1–C14 described in `docs/DESIGN.md`.
+- `tests/`: pytest suite, including the contract tests C1–C18 described in `docs/DESIGN.md`.
 - `notebooks/1.0-la-homework.ipynb`: the homework notebook (graded items 1–4), outputs stripped.
 - `scripts/`: sample builder, figure, benchmark, environment check, hand-in assembler.
-- `reports/`: measured results, figure, submissions, handed-in PDF.
+- `reports/`: measured results, figure, submissions, hand-in files.
 - `docs/`: `DESIGN.md` (choices, contracts, design notes 3a–3c, examiner questions), `CURRENT_STATE.md`, `PLANNED_CHANGES.md`, `AI_USE.md`, `brief/` (course briefs; copies with invisible white text removed, pages otherwise identical; the official files are on the course Moodle page).
 
 ## AI use

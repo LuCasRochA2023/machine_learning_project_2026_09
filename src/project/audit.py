@@ -64,7 +64,14 @@ def anomaly_counts(raw: RawData, settings: Settings) -> pd.DataFrame:
 
 
 def overlap_stats(raw: RawData) -> dict[str, float]:
-    """Train/test customer overlap and clientes join coverage (O(n))."""
+    """Train/test customer overlap and clientes join coverage (O(n)).
+
+    Args:
+        raw: Raw train, test and clientes frames.
+
+    Returns:
+        Customer counts and overlap or coverage shares by name.
+    """
     train_ids = set(raw.train[GROUP])
     clientes_ids = set(raw.clientes[GROUP])
     test_in_train = raw.test[GROUP].isin(train_ids)
@@ -79,7 +86,15 @@ def overlap_stats(raw: RawData) -> dict[str, float]:
 
 
 def tail_positive_rate(raw: RawData, settings: Settings) -> pd.DataFrame:
-    """Positive rate and row count per month for the last ``TAIL_MONTHS`` train months."""
+    """Positive rate and row count per month for the last ``TAIL_MONTHS`` train months.
+
+    Args:
+        raw: Raw train, test and clientes frames.
+        settings: Cleaning settings.
+
+    Returns:
+        Frame indexed by month with ``rows`` and ``positive_rate``.
+    """
     train = clean(raw.train, settings)
     month = train[DATE].dt.to_period("M")
     by_month = train.groupby(month)[TARGET].agg(rows="size", positive_rate="mean")
@@ -87,12 +102,27 @@ def tail_positive_rate(raw: RawData, settings: Settings) -> pd.DataFrame:
 
 
 def choose_primary(shared_share: float) -> str:
-    """C8 swap rule: fewer than 50 % of test rows with a train customer -> group splitter."""
+    """C8 swap rule: fewer than 50 % of test rows with a train customer -> group splitter.
+
+    Args:
+        shared_share: Share of test rows whose customer appears in train.
+
+    Returns:
+        ``"group"`` or ``"time"``.
+    """
     return "group" if shared_share < 0.5 else "time"
 
 
 def render(raw: RawData, settings: Settings) -> str:
-    """Build the markdown audit report for the given raw frames."""
+    """Build the markdown audit report for the given raw frames.
+
+    Args:
+        raw: Raw train, test and clientes frames.
+        settings: Cleaning settings and the configured splitter.
+
+    Returns:
+        The report as markdown text.
+    """
     stats = overlap_stats(raw)
     primary = choose_primary(stats["test_rows_with_train_customer"])
     lines = [
@@ -119,7 +149,16 @@ def render(raw: RawData, settings: Settings) -> str:
 
 
 def run(data_dir: Path, out: Path, settings: Settings) -> str:
-    """Load ``data_dir``, write the audit to ``out`` and return the rule's primary splitter."""
+    """Load ``data_dir``, write the audit to ``out`` and return the rule's primary splitter.
+
+    Args:
+        data_dir: Directory holding the raw files.
+        out: Destination markdown file; parent directories are created.
+        settings: Cleaning settings and the configured splitter.
+
+    Returns:
+        ``"group"`` or ``"time"`` per the C8 swap rule.
+    """
     raw = load_raw(data_dir)
     text = render(raw, settings)
     out.parent.mkdir(parents=True, exist_ok=True)

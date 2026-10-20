@@ -7,9 +7,24 @@ import pandera.errors
 import pytest
 
 from project.config import Settings
-from project.data import RawData, clean, load_raw
+from project.data import RawData, _consistency_rules, clean, load_raw
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample"
+
+
+def test_consistency_rules_returns_new_frame_and_keeps_caller_untouched() -> None:
+    """m6: the R3 rules mask on a copy; the frame passed in is not mutated."""
+    frame = pd.DataFrame(
+        {
+            "prior_total_spend": [100.0, 100.0],
+            "prior_purchase_count": [2, 2],
+            "prior_max_purchase_value": [50.0, 500.0],
+        }
+    )
+    before = frame.copy()
+    out = _consistency_rules(frame, 1.0)
+    pd.testing.assert_frame_equal(frame, before)
+    assert out is not frame and out["prior_max_purchase_value"].isna().tolist() == [False, True]
 
 
 def test_load_raw_returns_four_frames() -> None:

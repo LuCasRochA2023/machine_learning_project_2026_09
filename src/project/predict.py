@@ -7,6 +7,7 @@ import logging
 import re
 import shutil
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -14,7 +15,7 @@ import pandas as pd
 from project.algorithms import load_factory
 from project.config import Settings
 from project.data import ROW_KEY, TARGET
-from project.model import EstimatorFactory, make_pipeline
+from project.model import EstimatorFactory, make_pipeline, with_aux
 from project.pipeline import Prepared, RunResult, prepare, run_oof
 
 LOG = logging.getLogger(__name__)
@@ -46,14 +47,31 @@ def next_submission_name(directory: Path, prefix: str) -> str:
     return f"{prefix}{(max(used) + 1 if used else 1):02d}.csv"
 
 
-def _label_test(
-    prep: Prepared, res: RunResult, settings: Settings, factory: EstimatorFactory | None
+def label_test(
+    prep: Prepared,
+    features: Sequence[str],
+    settings: Settings,
+    factory: EstimatorFactory | None,
+    tau: float,
 ) -> pd.DataFrame:
-    """Fit on all cleaned train rows and label ``test`` at the pooled-OOF τ (ID, target frame)."""
-    model = make_pipeline(prep.x[res.features], settings, factory() if factory else None)
-    model.fit(prep.x[res.features], prep.y)
-    proba = model.predict_proba(prep.x_test[res.features])[:, 1]
-    return pd.DataFrame({ROW_KEY: prep.test_ids.to_numpy(), TARGET: (proba >= res.tau).astype(int)})
+    """Fit on all cleaned train rows and label ``test`` at the cutoff ``tau``.
+
+    Args:
+        prep: Prepared train and test matrices.
+        features: Consensus feature names.
+        settings: Seed and tables.
+        factory: Fresh-estimator factory; None = logistic regression.
+        tau: Cutoff on the predicted probability (pooled out-of-fold).
+
+    Returns:
+        Frame with ``ID`` and ``repeat_purchase_90d`` (0/1), one row per test row.
+    """
+    feats = list(features)
+    xtr, xte = with_aux(prep.x, feats), with_aux(prep.x_test, feats)
+    model = make_pipeline(xtr, settings, factory() if factory else None, feats)
+    model.fit(xtr, prep.y)
+    proba = model.predict_proba(xte)[:, 1]
+    return pd.DataFrame({ROW_KEY: prep.test_ids.to_numpy(), TARGET: (proba >= tau).astype(int)})
 
 
 def _check_inputs(prep: Prepared, res: RunResult, data_dir: Path) -> None:
@@ -90,7 +108,7 @@ def predict_submission(
     prep = prepare(data_dir, settings)
     res = run_oof(prep, settings, with_secondary=False, factory=factory)
     _check_inputs(prep, res, data_dir)
-    frame = _label_test(prep, res, settings, factory)
+    frame = label_test(prep, res.features, settings, factory, res.tau)
     labels = frame[TARGET]
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / next_submission_name(out_dir, submission_prefix(settings.idea_path))

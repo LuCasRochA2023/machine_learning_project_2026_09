@@ -264,6 +264,12 @@ def tool_path(*names: str) -> str | None:
     return None
 
 
+def handout_md(root: Path, idea: Idea) -> Path:
+    """Handout source: ``reports/<task>.md`` when present, else the standing ``features.md``."""
+    named = root / "reports" / f"{idea.task}.md"
+    return named if named.is_file() else root / "reports" / "features.md"
+
+
 def render_pdf(md: Path, out: Path) -> Path | None:
     """pandoc with the first PDF engine on PATH; None when pandoc or every engine is missing."""
     engine = tool_path("typst", "xelatex", "pdflatex", "wkhtmltopdf", "weasyprint")
@@ -331,47 +337,60 @@ def leak_hits(outputs: list[Path], root: Path) -> list[tuple[Path, str]]:
 
 
 # --- main -----------------------------------------------------------------------------------
+def _notebooks(root: Path, idea: Idea, out_dir: Path, kinds: dict) -> list[Path]:
+    """Execute the notebook; build the declared zip and standalone variants."""
+    base = base_name(idea)
+    nb = find_notebook(root, idea.notebook)
+    executed = execute_notebook(nb, out_dir, f"{base}_notebook.ipynb", root)
+    outputs: list[Path] = []
+    if "zip" in kinds:
+        outputs.append(build_zip(root, executed, out_dir / f"{base}.zip"))
+    if "notebook_standalone" in kinds:
+        raw = build_standalone(
+            root, package_name(root), nb, None, out_dir / f"{base}_standalone_raw.ipynb"
+        )
+        outputs.append(execute_notebook(raw, out_dir, standalone_name(idea), root))
+        raw.unlink()
+    executed.unlink() if "zip" in kinds else outputs.append(executed)
+    return outputs
+
+
+def _rendered(
+    path: Path | None, cap: int, unit: str, missing: str
+) -> tuple[list[Path], list[str], list[str]]:
+    """Outputs, cap failures and missing-renderer notices for one rendered deliverable."""
+    if path is None:
+        return [], [], [missing]
+    over = bool(cap) and page_count(path) > cap
+    return [path], ([f"{path}: {page_count(path)} {unit} > cap {cap}"] if over else []), []
+
+
+def _check_outputs(root: Path, outputs: list[Path]) -> list[str]:
+    """Failure lines for local leaks in the built files."""
+    return [f"{p}: local leak ({cls}) present" for p, cls in leak_hits(outputs, root)]
+
+
 def deliver(root: Path, idea: Idea, out_dir: Path) -> tuple[list[Path], list[str], list[str]]:
     """Build every deliverable. Returns (outputs, failures, notices)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    pkg = package_name(root)
     base = base_name(idea)
     outputs: list[Path] = []
     failures: list[str] = []
     notices: list[str] = []
     kinds = dict(idea.deliverables)
     if "zip" in kinds or "notebook_standalone" in kinds:
-        nb = find_notebook(root, idea.notebook)
-        executed = execute_notebook(nb, out_dir, f"{base}_notebook.ipynb", root)
-        if "zip" in kinds:
-            outputs.append(build_zip(root, executed, out_dir / f"{base}.zip"))
-        if "notebook_standalone" in kinds:
-            raw = build_standalone(root, pkg, nb, None, out_dir / f"{base}_standalone_raw.ipynb")
-            outputs.append(execute_notebook(raw, out_dir, standalone_name(idea), root))
-            raw.unlink()
-        executed.unlink() if "zip" in kinds else outputs.append(executed)
+        outputs += _notebooks(root, idea, out_dir, kinds)
+    parts = []
     if "pdf" in kinds:
-        pdf = render_pdf(root / "reports" / f"{idea.task}.md", out_dir / f"{base}.pdf")
-        if pdf is None:
-            notices.append(
-                "pandoc with a PDF engine (typst, xelatex, pdflatex, wkhtmltopdf, weasyprint)"
-            )
-        else:
-            outputs.append(pdf)
-            cap = kinds["pdf"]
-            if cap and page_count(pdf) > cap:
-                failures.append(f"{pdf}: {page_count(pdf)} pages > cap {cap}")
+        pdf = render_pdf(handout_md(root, idea), out_dir / f"{base}.pdf")
+        engines = "pandoc with a PDF engine (typst, xelatex, pdflatex, wkhtmltopdf, weasyprint)"
+        parts.append(_rendered(pdf, kinds["pdf"], "pages", engines))
     if "slides" in kinds:
-        slides = render_slides(
-            root / "reports" / f"{idea.task}-slides.md", out_dir / f"{base}_slides.pdf"
-        )
-        if slides is None:
-            notices.append("Marp CLI (@marp-team/marp-cli)")
-        else:
-            outputs.append(slides)
-            cap = kinds["slides"]
-            if cap and page_count(slides) > cap:
-                failures.append(f"{slides}: {page_count(slides)} slides > cap {cap}")
+        src = root / "reports" / f"{idea.task}-slides.md"
+        slides = render_slides(src, out_dir / f"{base}_slides.pdf")
+        parts.append(_rendered(slides, kinds["slides"], "slides", "Marp CLI (@marp-team/marp-cli)"))
+    for out, fail, dec in parts:
+        outputs, failures, notices = outputs + out, failures + fail, notices + dec
     return outputs, failures, notices
 
 
@@ -404,8 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     except (FileNotFoundError, RuntimeError) as e:
         log.error("%s", e)
         return 2
-    for p, cls in leak_hits(outputs, root):
-        failures.append(f"{p}: local leak ({cls}) present")
+    failures += _check_outputs(root, outputs)
     for f in failures:
         log.error("FAIL %s", f)
     for p in outputs:

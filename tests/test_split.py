@@ -8,6 +8,7 @@ from sklearn.model_selection import GroupKFold
 from project.config import Settings
 from project.split import (
     TimeBlockSplit,
+    date_blocks,
     inner_splitter,
     make_group_splitter,
     primary_splitter,
@@ -92,3 +93,37 @@ def test_get_n_splits_matches_split_when_folds_are_skipped() -> None:
     n = len(list(s.split(None, groups=dates)))
     assert n < 3 and s.get_n_splits(None, None, dates) == n
     assert s.get_n_splits() == 3
+
+
+def test_date_blocks_disjoint() -> None:
+    dates = _dates()
+    blocks = date_blocks(dates, 6)
+    assert np.array_equal(np.sort(np.concatenate(blocks)), np.arange(len(dates)))
+    sets = [set(dates.iloc[b]) for b in blocks]
+    assert all(not sets[i] & sets[j] for i in range(6) for j in range(i + 1, 6))
+    assert max(dates.iloc[blocks[0]]) < min(dates.iloc[blocks[1]])
+
+
+def test_outer_gate_skips_short_fold() -> None:
+    first = pd.date_range("2020-01-01", periods=100, freq="D")
+    rest = pd.date_range("2020-04-10", periods=500, freq="D").repeat(3)
+    dates = pd.Series(first.append(rest))
+    settings = Settings(embargo_days=0)
+    splitter = primary_splitter(settings)
+    folds = list(splitter.split(None, groups=dates))
+    assert len(folds) == settings.n_blocks - 2
+    assert all(len(tr) >= settings.outer_min_train for tr, _ in folds)
+    assert splitter.get_n_splits(None, None, dates) == len(folds)
+
+
+def test_outer_gate_counts_inner_folds_without_raising() -> None:
+    """An inner splitter that yields no fold counts as 0 and the outer fold is kept (C8)."""
+    days = np.arange(400)
+    dates = pd.Series(pd.Timestamp("2020-01-01") + pd.to_timedelta(days, unit="D"))
+    inner = TimeBlockSplit(3, 0, 1000, skip_short=True)
+    outer = TimeBlockSplit(4, 0, 1, skip_short=True, inner=inner, min_inner_folds=0)
+    assert inner.get_n_splits(groups=dates) == 0
+    assert len(list(outer.split(None, groups=dates))) == 3
+    assert outer.get_n_splits(None, None, dates) == 3
+    with pytest.raises(ValueError, match="no fold"):
+        list(inner.split(None, groups=dates))

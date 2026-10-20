@@ -15,6 +15,7 @@ import logging
 import sys
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
 
@@ -22,7 +23,6 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
@@ -30,25 +30,27 @@ from sklearn.tree import DecisionTreeClassifier
 
 from project.config import Settings
 from project.model import (
-    LR_MAX_ITER,
     EstimatorFactory,
     OOFResult,
     Selector,
     baseline_f1,
-    f1,
-    fold_fit_predict,
+    fit_fold,
+    make_estimator,
     make_pipeline,
     oof_predict,
+    pool_folds,
+    with_aux,
 )
-from project.pipeline import Prepared, prepare, run_oof
+from project.pipeline import Prepared, RunResult, prepare, primary_groups, run_oof
 from project.split import inner_splitter, primary_splitter
 
 LOG = logging.getLogger(__name__)
+HOME_MODEL = "logistic_regression"  # design note 3c / L439: the homework model family
 PREFIX = "estimator__"
 RF_TREES = 300
 
 ALGORITHMS: dict[str, Callable[[Settings], BaseEstimator]] = {
-    "logistic_regression": lambda s: LogisticRegression(max_iter=LR_MAX_ITER, random_state=s.seed),
+    "logistic_regression": make_estimator,
     "gaussian_nb": lambda s: GaussianNB(),
     "knn": lambda s: KNeighborsClassifier(),
     "decision_tree": lambda s: DecisionTreeClassifier(random_state=s.seed),
@@ -124,7 +126,7 @@ def compare(
     Returns:
         Frame indexed by algorithm with ``oof_f1``, ``baseline_f1``, ``mean_tau``, ``seconds``.
     """
-    groups = prep.customers if settings.primary_splitter == "group" else prep.dates
+    groups = primary_groups(prep, settings)
     rows = []
     for name in ALGORITHMS:
         start = time.perf_counter()
@@ -152,11 +154,20 @@ def compare(
 
 
 def _search(
-    name: str, x: pd.DataFrame, y: pd.Series, groups: pd.Series, settings: Settings, outer: object
+    name: str,
+    x: pd.DataFrame,
+    y: pd.Series,
+    groups: pd.Series,
+    settings: Settings,
+    outer: object,
+    selected: list[str],
 ) -> tuple[dict[str, object], float]:
-    """GridSearchCV (ROC AUC, threshold-free) on the inner splitter of ``outer``."""
+    """GridSearchCV (ROC AUC, threshold-free) on the inner splitter of ``outer``.
+
+    ``x`` holds the ``selected`` columns plus the first-buyer flag (``with_aux``, C4c).
+    """
     grid = {PREFIX + k: v for k, v in GRIDS[name].items()}
-    pipe = make_pipeline(x, settings, ALGORITHMS[name](settings))
+    pipe = make_pipeline(x, settings, ALGORITHMS[name](settings), selected)
     cv = inner_splitter(outer, settings)
     search = GridSearchCV(pipe, grid, cv=cv, scoring="roc_auc", refit=False)
     search.fit(x, y, groups=groups)
@@ -180,8 +191,9 @@ def tune(
     Returns:
         Best parameters (without the pipeline prefix) and their mean inner-fold ROC AUC.
     """
-    groups = prep.customers if settings.primary_splitter == "group" else prep.dates
-    return _search(name, prep.x[features], prep.y, groups, settings, primary_splitter(settings))
+    groups = primary_groups(prep, settings)
+    x = with_aux(prep.x, features)
+    return _search(name, x, prep.y, groups, settings, primary_splitter(settings), features)
 
 
 def nested_tuned_oof(
@@ -199,48 +211,80 @@ def nested_tuned_oof(
         selected: Per-fold column sets from the selection run.
 
     Returns:
-        An ``OOFResult`` whose F1 is pooled over the validated rows.
+        An ``OOFResult`` whose F1 is pooled over the validated rows; ``fold_params`` holds
+        the parameters chosen in each outer fold.
     """
     outer = primary_splitter(settings)
-    groups = prep.customers if settings.primary_splitter == "group" else prep.dates
-    proba = np.full(len(prep.x), np.nan)
-    pred = proba.copy()
-    taus: list[float] = []
+    groups = primary_groups(prep, settings)
+    vas, folds, chosen = [], [], []
     for k, (tr, va) in enumerate(outer.split(prep.x, prep.y, groups=groups)):
-        xtr, xva = prep.x.iloc[tr][list(selected[k])], prep.x.iloc[va][list(selected[k])]
-        ytr, gtr = prep.y.iloc[tr], groups.iloc[tr]
-        best, _ = _search(name, xtr, ytr, gtr, settings, outer)
+        cols = list(selected[k])
+        xtr, ytr, gtr = with_aux(prep.x.iloc[tr], cols), prep.y.iloc[tr], groups.iloc[tr]
+        best, _ = _search(name, xtr, ytr, gtr, settings, outer, cols)
         factory = factory_for(name, settings, best)
-        proba[va], tau = fold_fit_predict(xtr, ytr, gtr, xva, settings, outer, factory)
-        pred[va] = (proba[va] >= tau).astype(int)
-        taus.append(tau)
-    seen = ~np.isnan(proba)
-    score = f1(prep.y.to_numpy()[seen], pred[seen].astype(int))
-    return OOFResult(proba, pred, tuple(taus), score, selected)
+        folds.append(fit_fold(prep.x, prep.y, groups, (tr, va), outer, settings, cols, factory))
+        vas.append(va)
+        chosen.append(best)
+    pooled = pool_folds(prep.y, prep.dates, outer, vas, folds)
+    return replace(pooled, fold_params=tuple(chosen))
 
 
-def write_outputs(
-    table: pd.DataFrame,
-    best: dict[str, object],
-    name: str,
-    cv_auc: float,
-    tuned_f1: float,
-    out_dir: Path,
-) -> None:
-    """Write ``models.md`` and ``models.json`` (the tuned model, read by ``predict --model``)."""
+@dataclass(frozen=True)
+class Tuned:
+    """One algorithm after the grid search: parameters, inner-fold ROC AUC, nested OOF F1."""
+
+    name: str
+    params: dict[str, object]
+    cv_auc: float
+    f1: float
+    fold_params: tuple[dict[str, object], ...] = ()
+
+
+def tune_report(name: str, prep: Prepared, settings: Settings, base: RunResult) -> Tuned:
+    """Grid search for the final fit plus the nested OOF F1 of algorithm ``name``.
+
+    Args:
+        name: Algorithm key.
+        prep: Prepared matrices.
+        settings: Seed, tables and splitter parameters.
+        base: Baseline run providing the features and per-fold selections.
+
+    Returns:
+        The best parameters, their inner-fold ROC AUC and the nested OOF F1.
+    """
+    best, cv_auc = tune(name, prep, settings, base.features)
+    nested = nested_tuned_oof(name, prep, settings, base.primary.selected)
+    return Tuned(name, best, cv_auc, nested.f1, nested.fold_params)
+
+
+def write_outputs(table: pd.DataFrame, strongest: Tuned, home: Tuned, out_dir: Path) -> None:
+    """Write ``models.md`` (reports both) and ``models.json`` (``home``, read by ``predict``).
+
+    ``strongest`` is the best row of the comparison, a reported line only; ``home`` is the
+    homework model (docs/DESIGN.md L439: the 3c logistic regression with the nested-grid ``C``).
+
+    Args:
+        table: Comparison table indexed by algorithm.
+        strongest: Best comparison row, tuned.
+        home: The homework model, tuned.
+        out_dir: Existing directory receiving both files.
+    """
     lines = ["# Algorithm comparison (primary splitter, nested τ)", ""]
     lines += ["| algorithm | oof_f1 | baseline_f1 | mean_tau | seconds |", "|---|---|---|---|---|"]
     fmt = {"oof_f1": "{:.4f}", "baseline_f1": "{:.4f}", "mean_tau": "{:.2f}", "seconds": "{:.1f}"}
     cells = [table.index.to_series().astype(str), *(table[c].map(fmt[c].format) for c in table)]
     lines += ("| " + reduce(lambda a, b: a + " | " + b, cells) + " |").tolist()
-    lines += [
-        "",
-        f"Strongest by OOF F1: `{name}`; final grid search (ROC AUC, inner folds): {best}",
-        f"- best inner-fold ROC AUC: {cv_auc:.4f}",
-        f"- nested OOF F1 (grid searched inside each outer fold): {tuned_f1:.4f}",
-    ]
+    for label, t in (("Strongest by OOF F1 (reported only)", strongest), ("Homework model", home)):
+        lines += [
+            "",
+            f"{label}: `{t.name}`; final grid search (ROC AUC, inner folds): {t.params}",
+            f"- best inner-fold ROC AUC: {t.cv_auc:.4f}",
+            f"- nested OOF F1 (grid searched inside each outer fold): {t.f1:.4f}",
+        ]
+        if t.fold_params:
+            lines.append(f"- parameters chosen per outer fold: {list(t.fold_params)}")
     (out_dir / "models.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    payload = {"name": name, "params": best}
+    payload = {"name": home.name, "params": home.params}
     (out_dir / "models.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
@@ -262,16 +306,28 @@ def load_factory(path: Path, settings: Settings) -> EstimatorFactory:
 
 
 def run(data_dir: Path, out_dir: Path, settings: Settings) -> pd.DataFrame:
-    """Compare all algorithms, tune the strongest and write the reports."""
+    """Compare all algorithms, tune the strongest (reported) and the homework LR (persisted).
+
+    Args:
+        data_dir: Directory holding the raw files.
+        out_dir: Directory for ``models.md`` and ``models.json``; created if missing.
+        settings: Seed, tables and splitter parameters.
+
+    Returns:
+        The comparison table indexed by algorithm.
+    """
     prep = prepare(data_dir, settings)
     base = run_oof(prep, settings, with_secondary=False)
     table = compare(prep, settings, base.primary.selected)
     name = str(table["oof_f1"].idxmax())
-    best, cv_auc = tune(name, prep, settings, base.features)
-    tuned = nested_tuned_oof(name, prep, settings, base.primary.selected)
+    home = tune_report(HOME_MODEL, prep, settings, base)
+    strongest = home if name == HOME_MODEL else tune_report(name, prep, settings, base)
     out_dir.mkdir(parents=True, exist_ok=True)
-    write_outputs(table, best, name, cv_auc, tuned.f1, out_dir)
-    LOG.info("measured: strongest = %s, nested tuned oof_f1 = %.4f", name, tuned.f1)
+    write_outputs(table, strongest, home, out_dir)
+    LOG.info("measured: strongest = %s, nested tuned oof_f1 = %.4f", name, strongest.f1)
+    LOG.info(
+        "measured: homework %s %s, nested tuned oof_f1 = %.4f", home.name, home.params, home.f1
+    )
     return table
 
 

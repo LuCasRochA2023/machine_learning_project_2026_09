@@ -21,6 +21,29 @@ GROUP_FOLDS = 5
 INNER_FOLDS = 3
 
 
+def date_blocks(dates: pd.Series | np.ndarray, n_blocks: int) -> list[np.ndarray]:
+    """Cut ``n_blocks`` contiguous blocks over the sorted unique dates (C8).
+
+    The unique dates are split with ``np.array_split``; a block's rows are the rows dated
+    inside it, so no date sits in two blocks. Complexity: O(n log n).
+
+    Args:
+        dates: Row dates, positional.
+        n_blocks: Number of blocks.
+
+    Returns:
+        One array of row positions per block, in date order (stable within a date).
+    """
+    values = pd.to_datetime(pd.Series(np.asarray(dates))).to_numpy()
+    unique, inverse = np.unique(values, return_inverse=True)
+    block_of_date = np.empty(len(unique), dtype=int)
+    for b, part in enumerate(np.array_split(np.arange(len(unique)), n_blocks)):
+        block_of_date[part] = b
+    order = np.argsort(inverse, kind="stable")
+    row_block = block_of_date[inverse][order]
+    return [order[row_block == b] for b in range(n_blocks)]
+
+
 class TimeBlockSplit:
     """Expanding-window splitter over contiguous date blocks with a label-horizon embargo.
 
@@ -38,12 +61,14 @@ class TimeBlockSplit:
         embargo_days: int = 90,
         min_train: int = 1,
         skip_short: bool = False,
+        inner: TimeBlockSplit | None = None,
+        min_inner_folds: int = 0,
     ) -> None:
-        """Store the block count, embargo and the short-fold policy.
+        """Store the block count, embargo, the short-fold policy and the outer gate.
 
-        ``skip_short=True`` (inner folds on small fold-train sets) drops a fold whose embargoed
-        train set has fewer than ``min_train`` rows instead of raising; the primary splitter
-        keeps the strict default so C8 always sees ``n_blocks - 1`` folds.
+        ``skip_short=True`` drops a fold whose embargoed train set has fewer than ``min_train``
+        rows instead of raising. With ``inner`` set (the outer gate, C8), a fold is also dropped
+        unless ``inner`` yields at least ``min_inner_folds`` folds on its train dates.
 
         Raises:
             ValueError: if ``n_blocks`` < 2 or ``embargo_days`` < 0.
@@ -54,17 +79,34 @@ class TimeBlockSplit:
         self.embargo_days = embargo_days
         self.min_train = min_train
         self.skip_short = skip_short
+        self.inner = inner
+        self.min_inner_folds = min_inner_folds
 
     def get_n_splits(self, X: object = None, y: object = None, groups: object = None) -> int:  # noqa: N803
         """Return the number of folds ``split`` yields.
 
-        ``n_blocks - 1`` (block 0 is never validated); with ``skip_short`` and ``groups`` given,
-        the folds that survive the embargo, so sklearn searches see consistent counts.
-        Complexity: O(n log n) when ``groups`` is given (one pass of ``split``).
+        Without ``groups``: ``n_blocks - 1`` (block 0 is never validated). With ``groups``: the
+        folds that survive the embargo and the outer gate, so searches see consistent counts.
+        Never raises for a split that yields nothing (the count is 0); ``split`` itself does.
+        Complexity: O(n log n) when ``groups`` is given.
         """
-        if self.skip_short and groups is not None:
-            return sum(1 for _ in self.split(X, y, groups=groups))
-        return self.n_blocks - 1
+        if groups is None:
+            return self.n_blocks - 1
+        dates = pd.to_datetime(pd.Series(np.asarray(groups)))
+        if dates.isna().any():
+            raise ValueError("TimeBlockSplit: NaT in dates; run clean() first")
+        blocks = date_blocks(dates, self.n_blocks)
+        trains = (self._embargoed_train(dates, blocks, k) for k in range(1, self.n_blocks))
+        return sum(1 for train in trains if self._gate_passes(dates, train))
+
+    def _gate_passes(self, dates: pd.Series, train: np.ndarray) -> bool:
+        """True when the embargoed train set has enough rows and enough inner folds."""
+        if len(train) < max(self.min_train, 1):
+            return False
+        if self.inner is None:
+            return True
+        n_inner = self.inner.get_n_splits(groups=dates.iloc[train].to_numpy())
+        return n_inner >= self.min_inner_folds
 
     def _embargoed_train(self, dates: pd.Series, blocks: list[np.ndarray], k: int) -> np.ndarray:
         """Positions in blocks ``0 .. k - 1`` dated before ``min(valid date) - embargo_days``."""
@@ -96,17 +138,18 @@ class TimeBlockSplit:
         dates = pd.to_datetime(pd.Series(np.asarray(groups)))
         if dates.isna().any():
             raise ValueError("TimeBlockSplit: NaT in dates; run clean() first")
-        order = np.argsort(dates.to_numpy(), kind="stable")
-        blocks = np.array_split(order, self.n_blocks)
+        blocks = date_blocks(dates, self.n_blocks)
         yielded = 0
         for k in range(1, self.n_blocks):
             valid = blocks[k]
             train = self._embargoed_train(dates, blocks, k)
-            if len(train) >= max(self.min_train, 1):
+            if self._gate_passes(dates, train):
                 yielded += 1
                 yield train, valid
             elif not self.skip_short:
                 raise ValueError(f"TimeBlockSplit: embargo leaves fold {k} without training rows")
+            else:
+                LOG.info("TimeBlockSplit: fold %d skipped (%d train rows)", k, len(train))
         if yielded == 0:
             raise ValueError("TimeBlockSplit: no fold has enough training rows after the embargo")
 
@@ -125,21 +168,53 @@ def make_group_splitter(settings: Settings, n_splits: int = GROUP_FOLDS) -> Grou
 
 
 def primary_splitter(settings: Settings) -> TimeBlockSplit | GroupKFold:
-    """Return the primary splitter selected by ``settings.primary_splitter`` (C8 swap rule)."""
+    """Return the primary splitter selected by ``settings.primary_splitter`` (C8 swap rule).
+
+    The time splitter carries the outer gate: a fold validates only with ``outer_min_train``
+    embargoed train rows and ``inner_min_folds`` inner folds, else it is logged and skipped.
+
+    Args:
+        settings: Splitter choice, block count, embargo, minimum sizes and seed.
+
+    Returns:
+        A ``TimeBlockSplit`` or, for the group swap, a shuffled ``GroupKFold``.
+    """
     if settings.primary_splitter == "group":
         return make_group_splitter(settings)
-    return TimeBlockSplit(settings.n_blocks, settings.embargo_days)
+    return TimeBlockSplit(
+        settings.n_blocks,
+        settings.embargo_days,
+        settings.outer_min_train,
+        skip_short=True,
+        inner=inner_time_splitter(settings),
+        min_inner_folds=settings.inner_min_folds,
+    )
 
 
 def inner_splitter(outer: object, settings: Settings) -> TimeBlockSplit | GroupKFold:
-    """Return the same splitter class as ``outer`` with ``INNER_FOLDS`` folds (nested τ, C12)."""
+    """Return the same splitter class as ``outer`` with ``INNER_FOLDS`` folds (nested τ, C12).
+
+    Args:
+        outer: The outer splitter.
+        settings: Embargo, minimum sizes and seed.
+
+    Returns:
+        An inner splitter of the same class as ``outer``.
+    """
     if isinstance(outer, TimeBlockSplit):
         return inner_time_splitter(settings)
     return make_group_splitter(settings, INNER_FOLDS)
 
 
 def inner_time_splitter(settings: Settings) -> TimeBlockSplit:
-    """Time-ordered inner splitter that skips folds the embargo leaves too short (RFECV, τ)."""
+    """Time-ordered inner splitter that skips folds the embargo leaves too short (RFECV, τ).
+
+    Args:
+        settings: Embargo and inner minimum train size.
+
+    Returns:
+        A ``TimeBlockSplit`` with ``INNER_FOLDS`` usable folds at most.
+    """
     return TimeBlockSplit(
         INNER_FOLDS + 1, settings.embargo_days, settings.inner_min_train, skip_short=True
     )

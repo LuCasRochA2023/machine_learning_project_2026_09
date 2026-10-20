@@ -1,1 +1,1 @@
-`1.0-la-homework.ipynb` is the homework notebook (graded items 1–4); it imports the package in `src/project/`. Outputs are stripped on commit (`make setup` installs nbstripout). Reusable code belongs in `src/project/` with a test.
+Exploration only. Name: `NN_owner_topic.ipynb`. Strip outputs before commit (`nbstripout --install` once per clone). Reusable code moves to `src/project/`.

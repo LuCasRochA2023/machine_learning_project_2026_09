@@ -153,16 +153,45 @@ def load_raw(data_dir: Path) -> RawData:
     return RawData(**frames)
 
 
+_RULE1_COLUMNS = ("prior_mean_purchase_value", "prior_max_purchase_value")
+
+
+def _consistency_rules(frame: pd.DataFrame, tol: float) -> pd.DataFrame:
+    """R3 rules 1, 2a, 2b on a copy of ``frame``; masked values stay NaN.
+
+    Rule 1: ``prior_mean/max_purchase_value`` above ``prior_total_spend * tol`` with a prior
+    purchase -> NaN. Rule 2a: no purchase in 365 d -> ``spend_365d = 0``. Rule 2b: a non-null
+    ``spend_365d`` outside ``[spend_180d, prior_total_spend * tol]`` -> NaN. O(n).
+    """
+    out = frame.copy()
+    if "prior_total_spend" not in out:
+        return out  # reduced frame without the anchor column: no rule applies
+    cap = out["prior_total_spend"] * tol
+    if "prior_purchase_count" in out:
+        repeat = out["prior_purchase_count"] > 0
+        for col in [c for c in _RULE1_COLUMNS if c in out]:
+            out[col] = out[col].mask(repeat & (out[col] > cap))
+    if "spend_365d" not in out:
+        return out
+    if "purchase_count_365d" in out:
+        out["spend_365d"] = out["spend_365d"].mask(out["purchase_count_365d"] == 0, 0.0)
+    if "spend_180d" in out:
+        spend = out["spend_365d"]
+        out["spend_365d"] = spend.mask((spend < out["spend_180d"]) | (spend > cap))
+    return out
+
+
 def clean(frame: pd.DataFrame, settings: Settings) -> pd.DataFrame:
     """Apply the row-wise cleaning rules of design note 3b; identical for train and test.
 
-    Parses ``purchase_date``, turns sentinels (>= ``sentinel_cap``) and negatives in the C4
-    columns into NaN, and drops rows whose predictors are all null. The caller's frame is not
-    mutated and the original index is kept. Complexity: O(n) in the number of cells.
+    Drops rows whose predictors are all null (counted on the raw frame, before any rule can
+    create NaN), parses ``purchase_date``, turns sentinels (>= ``sentinel_cap``) and negatives
+    in the C4 columns into NaN, then applies the R3 consistency rules (``_consistency_rules``).
+    The caller's frame is not mutated and the original index is kept. O(n) in the cells.
 
     Args:
         frame: A raw train or test frame.
-        settings: Provides the cap and the sentinel / non-negative column tables.
+        settings: Provides the cap, the column tables and the consistency tolerance.
 
     Returns:
         A new frame.
@@ -174,6 +203,7 @@ def clean(frame: pd.DataFrame, settings: Settings) -> pd.DataFrame:
     out[sentinel] = out[sentinel].mask(out[sentinel] >= settings.sentinel_cap)
     negative = list(settings.nonneg_columns)
     out[negative] = out[negative].mask(out[negative] < 0)
+    out = _consistency_rules(out, settings.consistency_tolerance)
     LOG.info("clean: %d -> %d rows", len(frame), len(out))
     return out
 

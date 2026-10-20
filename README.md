@@ -1,16 +1,13 @@
-# Machine Learning Project 
+# Machine Learning Project — 90-Day Repeat Purchase Prediction
 
-## Data Science with Advanced Analytics 
+Data Science with Advanced Analytics (NOVA IMS, MSc DSAA-BA 2026/27) · Machine Learning homework · Group 31
 
 ### Authors
 
 - Lucas Carvalho da Rocha: 20260526
 - Saad Dennoun: 20260529
-- Lucas Monteiro Tobias 20260614
-
-
-
-Machine Learning (NOVA IMS, MSc DSAA-BA 2026/27), homework, Group 31.
+- Lucas Monteiro Tobias: 20260614
+- Leo Abert: 20260574
 
 **Predict whether a purchase is followed by another purchase of the same customer within 90 days; score F1 on the positive class with hard 0/1 labels.**
 
@@ -43,12 +40,12 @@ Machine Learning (NOVA IMS, MSc DSAA-BA 2026/27), homework, Group 31.
 | after 26 Oct | The "Later" items in `docs/CHANGES.md` |
 
 ## Team
-| Name | Student no. | Slot |
-|---|---|---|
-| Leo Abert | 20260574 | to be agreed |
-| Lucas Carvalho da Rocha | 20260526 | to be agreed |
-| Saad Dennoun | 20260529 | to be agreed |
-| Lucas Monteiro Tobias | 20260614 | to be agreed |
+| Name | Slot |
+|---|---|
+| Lucas Carvalho da Rocha | to be agreed |
+| Saad Dennoun | to be agreed |
+| Lucas Monteiro Tobias | to be agreed |
+| Leo Abert | to be agreed |
 
 Each slot owner leads the questions on that part; every member still answers questions on every part (project brief).
 

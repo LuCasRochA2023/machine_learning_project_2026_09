@@ -1,28 +1,29 @@
-% Owner: Lucas T. Rewrite in your own words; check that the three missing patterns match your notebook.
-\section{Data quality and cleaning}
+\section{Data quality and cleaning (stages 1--2)}
 The exploration found three kinds of problem: impossible values, empty rows and missing blocks
 (Table~\ref{tab:clean}). The invoice columns also satisfy two exact accounting identities,
-Liquido $=$ Bruto $-$ Desc Global $-$ Desc Linha and
-A Pagar $=$ Liquido $+$ Imp, with no violation in the 6{,}469 non-empty rows; most
-invoice columns are therefore near-copies of each other, which Section~3 uses. Cleaning is row-wise and
-identical for train and test, so it fits nothing. Three consistency rules follow: a prior mean or maximum
-above \texttt{prior\_total\_spend} becomes missing, and \texttt{spend\_365d} is set to 0 without a purchase in
-365 days and kept inside $[\text{spend}_{180d},\ \text{prior total}]$. We do not winsorise: the IQR flags
-come from zero-inflated columns, not from errors.
+\texttt{Total Liquido} $=$ \texttt{Total Bruto} $-$ \texttt{Total Desc\_ Global} $-$ \texttt{Total Desc\_ Linha}
+and \texttt{Total a Pagar} $=$ \texttt{Total Liquido} $+$ \texttt{Total Imp\_}, with no violation in the
+6{,}469 non-empty rows, so the main invoice totals carry the same information. Cleaning is row-wise: its
+rules are fixed on \texttt{train.csv} and applied unchanged to \texttt{test.csv}, so nothing is fitted. Three
+consistency rules follow: (1) a prior mean or maximum purchase value above \texttt{prior\_total\_spend}
+becomes missing; (2) \texttt{spend\_365d} is 0 without a purchase in 365 days and missing outside
+$[\texttt{spend\_180d},\ \texttt{prior\_total\_spend}]$; (3) after imputation it is clipped into that window.
+We do not winsorise: the extreme values sit in zero-inflated columns and are not errors. The last two rows
+of Table~\ref{tab:clean} are fitted inside the pipeline (Section~2).
 
 \begin{table}[h]
 \centering\small
 \caption{Data problems and their treatment (rows in train / test).}
 \label{tab:clean}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} l l >{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} l >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X@{}}
 \toprule
 Problem & Rows & Treatment & Why \\
 \midrule
-$10^9$ sentinel in 2 columns & 16, 15 / 2 & set to missing & the true value is unknown; dropping would lose test rows \\
-Negative gap or spend in 4 columns & 15--16 / 2 & set to missing & impossible; clipping would invent same-day repeats \\
+$10^9$ sentinel (cap $10^6$) in 2 columns & 16, 15 / 2, 2 & set to missing & the true value is unknown; dropping would lose test rows \\
+Negative gap or spend in 4 columns & 16, 16, 16, 15 / 2 each & set to missing & impossible; clipping would invent same-day repeats \\
 Row empty in every predictor & 65 / 0 & dropped (train only) & carries no information \\
-Operational fields empty (payment, salesperson, warehouse, transport) & 925 / 145 & own ``missing'' level & the gap itself may carry signal; no row lost \\
-First purchase: history columns empty & all first buyers & 0 + missing indicator & no history means zero, not unknown \\
+Operational fields (payment, salesperson, warehouse, transport) or \texttt{spend\_365d} empty & 925 / 145 & ``missing'' level / rule 2 & the gap may carry signal; no row lost \\
+First purchase: history columns empty & all first buyers (603 in train) & 0 + missing indicator & no history means zero, not unknown \\
 \bottomrule
 \end{tabularx}
 \end{table}

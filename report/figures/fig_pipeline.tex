@@ -1,4 +1,3 @@
-% Figure 1 — pipeline. Edit the text inside the braces only.
 \begin{center}
 \begin{tikzpicture}[
   font=\scriptsize,
@@ -10,7 +9,7 @@
   \node[st] (s1) {\textbf{1 Load}\\ train, test, clientes;\\ schema checks};
   \node[st, right=of s1] (s2) {\textbf{2 Clean (row-wise)}\\ $10^9$ sentinels, negatives $\to$ missing;\\ 65 empty rows dropped; 3 consistency rules};
   \node[st, right=of s2] (s3) {\textbf{3 Engineer}\\ month, weekday;\\ join 3 clientes columns;\\ identifiers removed};
-  \node[ft, right=of s3] (s4) {\textbf{4 Select (fold-train)}\\ Spearman/MI redundancy filter;\\ RFECV on inner time folds;\\ two noise controls};
+  \node[ft, right=of s3] (s4) {\textbf{4 Select (fold-train)}\\ Spearman/MI redundancy filter;\\ RFECV on inner time folds + 2 noise controls;\\ stage-5 pre-processing refitted inside};
   \node[ft, below=7mm of s1] (s5) {\textbf{5 Pre-process (fold-train)}\\ median + indicator, log1p, scaling;\\ one-hot, rare levels grouped};
   \node[ft, right=of s5] (s6) {\textbf{6 Model + cutoff $\tau$}\\ L2 logistic regression, $C=0.1$;\\ $\tau$ tuned on inner out-of-fold rows};
   \node[st, right=of s6] (s7) {\textbf{7 Assess}\\ 6 time blocks, 90-day gap;\\ customer-disjoint check;\\ vs.\ always-positive baseline};

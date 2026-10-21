@@ -26,3 +26,15 @@ outputs/
 
 # macOS
 .DS_Store
+
+# added with leo-20260574 (group31)
+.pytest_cache/
+.ruff_cache/
+reports/sample/
+deliverables/
+data/interim/
+data/processed/
+.env
+src/*.egg-info/
+.hypothesis/
+*.pyc

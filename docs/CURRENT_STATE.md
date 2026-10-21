@@ -1,30 +1,30 @@
 # Current state
 
-**With the four fixes in, the model beats the "everyone repeats" baseline by about 0.02 F1 (0.7404 vs 0.7215) on folds that no longer leak or collapse; that margin, not the raw F1, is the evidence.**
+**The model beats the "everyone repeats" baseline by about 0.02 F1 (0.7404 vs 0.7215) on time-ordered folds with a 90-day embargo; that margin, not the raw F1, is the evidence.**
 
 ## Takeaways
 - Treat the margin over the baseline (0.7404 vs 0.7215) as the evidence, not the raw F1.
-- No fold predicts everyone positive any more; the most extreme fold predicts 95 % positive.
-- Feature selection now refits its preprocessing inside every inner fold; 11 features survive.
+- No fold predicts one class only; the most extreme fold predicts 95 % positive.
+- Feature selection refits its preprocessing inside every inner fold; 11 features survive.
 - Logistic regression and random forest tie (0.7404 vs 0.7402); logistic regression stays for explainability.
-- The tuned model (nested F1 0.7483) is Version04, the reference score on Kaggle; the final submission is a team choice.
+- The tuned model (nested F1 0.7483, C = 0.1) is Version04, the reference score on Kaggle; the final submission is a team choice.
 
 ## Do next
-- Learn the four fixes in §3: an examiner can ask what was wrong before and why the new rule is right.
 - Learn the numbers in §2 before the oral defence; each slot owner in the README explains their row.
+- Learn the rules in `docs/DESIGN.md` 3a–3c: an examiner can ask why each one is right.
 
-How to read: section 1 lists what exists, section 2 the measured numbers, section 3 what was wrong and how it is fixed, section 4 what is still weak.
+How to read: section 1 lists what exists, section 2 the measured numbers, section 3 what is weak or not done.
 
 ## 1. What is built
 - **Cleaning** (`src/project/data.py`), identical for train and test:
   - sentinel values of $10^9$ (any value $\ge 10^6$) and impossible negatives become missing;
-  - prior mean/max purchase values above `prior_total_spend × 1.001` become missing (R3 rule 1);
-  - `spend_365d` is set to 0 when there were no purchases in 365 days, and becomes missing when it lies outside `[spend_180d, prior_total_spend × 1.001]` (R3 rules 2a, 2b);
+  - prior mean/max purchase values above `prior_total_spend × 1.001` become missing (rule 1);
+  - `spend_365d` is set to 0 when there were no purchases in 365 days, and becomes missing when it lies outside `[spend_180d, prior_total_spend × 1.001]` (rules 2a, 2b);
   - the 65 train rows that are empty in every predictor are dropped.
 - **Customer join**: left join of `clientes.csv` on `customer_id`. It keeps `country_or_region`, `commercial_region` and `island`; coverage is 100 % in train and test.
 - **Features**: `month` and `weekday` from the purchase date, plus the supplied columns minus identifiers (`ID`, `customer_id`, raw date, `document_series`).
 - **Preprocessing** (one scikit-learn `Pipeline`, fitted on training folds only):
-  - numeric: median imputation with a missing indicator, zero-fill with indicator for first-time buyers (R3 rule 3), a stateless clamp of `spend_365d` into `[spend_180d, prior_total_spend]` (R3 rule 2c), then `log1p`, then standard scaling;
+  - numeric: median imputation with a missing indicator, zero-fill with indicator for first-time buyers (rule 3), a stateless clamp of `spend_365d` into `[spend_180d, prior_total_spend]` (rule 2c), then `log1p`, then standard scaling;
   - nominal: a constant `"missing"` level and one-hot encoding with rare levels grouped.
 - **Validation**:
   - primary: 6 time-ordered blocks cut on dates (no date in two blocks), expanding window, 90-day embargo;
@@ -39,7 +39,7 @@ How to read: section 1 lists what exists, section 2 the measured numbers, sectio
   - the final set is the consensus across folds (11 features).
 - **Model**: L2 logistic regression. The threshold τ is tuned on inner out-of-fold probabilities of each training fold.
 - **Comparison**: six algorithms on the primary splitter (KNN on standardised numeric columns only), then a grid search with a nested score.
-- **Tests**: pytest suite with contract tests C1–C18 (`docs/DESIGN.md`).
+- **Tests**: pytest suite with the contract tests listed in `docs/DESIGN.md`.
 - **Hand-in, 26 Oct**: notebook, 2-page PDF and zip (`reports/handin/`), Kaggle CSV `Version04` (`reports/submissions/`).
 
 ## 2. Measured numbers (data/raw)
@@ -68,31 +68,11 @@ Algorithm comparison (pooled OOF F1, same splitter; baseline 0.7215): logistic r
 
 Grid search (ROC AUC on inner folds): `C` = 0.1 overall, best inner ROC AUC 0.7824; `C` chosen per outer fold: 0.1, 0.01, 1.0, 0.1, 0.01.
 
-Submissions: `Version01` and `Version03` are byte-identical (untuned, C = 1); `Version02` is the tuned model of the 18 Oct code; `Version04` is the tuned model of this code.
+Submissions: `Version04` is the tuned model of this code (C = 0.1, τ = 0.39); `Version01`–`Version03` are earlier uploads.
 
-## 3. Fixed errors
-| Error | Status | Proved by |
-|---|---|---|
-| R1 Selection leak | fixed | C10 |
-| R2 Degenerate first fold | fixed | C8, C8b |
-| R3 Unhandled inconsistencies | fixed | C2, C4, C4b, C4c |
-| R4 Wrong distance and dependence scales | fixed | C15, C16 |
-
-- **R1 Selection leak.**
-  - *Was:* the preprocessing was fitted on the whole training fold before RFECV split it, so each inner fold's scaling had seen its own validation rows; RFECV scored F1 at a fixed 0.5 cut-off; the noise control was compared with a nominal's single largest dummy.
-  - *Now:* refit inside every inner fold, average precision as the selection score, one RMS importance per source against both controls.
-- **R2 Degenerate first fold.**
-  - *Was:* blocks cut by row count; fold 1's τ collapsed to 0.03 and the fold predicted everyone positive, adding the constant baseline to the pooled score.
-  - *Now:* blocks cut on dates and the ≥ 150 / ≥ 2 validity rule; every fold predicts between 58 % and 95 % positive.
-- **R3 Unhandled inconsistencies.**
-  - *Was:* prior mean/max values above the prior total, `spend_365d` missing or outside its window, first-time buyers imputed with repeat-buyer medians.
-  - *Now:* the three cleaning rules of §1; $\text{spend\_180d} \le \text{spend\_365d} \le \text{prior\_total\_spend}$ holds on every row.
-- **R4 Wrong distance and dependence scales.**
-  - *Was:* KNN distances and mutual information treated one-hot and indicator columns as continuous.
-  - *Now:* KNN sees standardised numeric columns only; mutual information receives a discrete-column mask.
-
-## 4. Still weak
+## 3. Weak points and open items
 - The margin over the baseline is about 0.02 F1; folds 1 and 2 still predict over 90 % positive.
 - Features kept per fold range from 5 to 26, so the selection is unstable on the early, small folds.
 - Random forest is within 0.0002 of logistic regression; the choice rests on explainability, not on score.
-- The points deferred until after the hand-in are listed in `docs/CHANGES.md`, *Later*.
+- The Spearman/MI filter runs on the whole training fold before the inner loop, so the retained count is picked with labels the inner curve is scored on.
+- Not done (after the hand-in): a full permutation-importance report; `make predict` from a clean clone with tests that skip without the full data; saving the out-of-fold predictions (`reports/oof.json`); a full model evaluation.

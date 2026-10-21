@@ -1,0 +1,70 @@
+% Homework_Group31 — 2-page handout. Build: latexmk -pdf main.tex
+% Each member edits only their own file in sections/. Numbers must match the notebook.
+\documentclass[10pt,a4paper,parskip=half-]{scrartcl}
+
+% ---- Fonts (Times, as in Leo's thesis; mathptmx fallback if newtx is absent) ----
+\usepackage[T1]{fontenc}
+\IfFileExists{newtxtext.sty}{\usepackage{newtxtext}\usepackage{newtxmath}}{\usepackage{mathptmx}}
+\usepackage{microtype}
+\usepackage[english]{babel}
+
+% ---- Page ----
+\usepackage[a4paper,top=1.5cm,bottom=1.7cm,left=1.8cm,right=1.8cm]{geometry}
+\setkomafont{disposition}{\bfseries}
+\RedeclareSectionCommand[beforeskip=-.6\baselineskip,afterskip=.1\baselineskip,font=\normalsize\bfseries]{section}
+\pagestyle{plain}
+
+% ---- Tables, figures, maths ----
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+
+% ---- Colours (one accent; blue = fitted on training folds only) ----
+\definecolor{fold}{HTML}{DCE8F6}
+\definecolor{foldline}{HTML}{2F5D8C}
+\definecolor{plain}{HTML}{F2F2F2}
+\definecolor{ink}{HTML}{3A3A3A}
+
+% ---- References ----
+\usepackage[authoryear,round]{natbib}
+\setlength{\bibsep}{0pt}
+\renewcommand{\bibfont}{\footnotesize}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+
+% ---- Values filled in before the hand-in ----
+\newcommand{\kagglepublic}{\textbf{[public score]}}   % Leo: replace after the Kaggle upload
+
+\begin{document}
+
+\begin{center}
+  {\large\bfseries Homework --- Group 31: pipeline structure and rationale}\\[2pt]
+  {\small Lucas Carvalho da Rocha (20260526) \enspace Saad Dennoun (20260529) \enspace
+  Lucas Monteiro Tobias (20260614) \enspace Leo Abert (20260574)}
+\end{center}
+
+\vspace{-4pt}
+\input{figures/fig_pipeline}
+\vspace{-6pt}
+
+\input{sections/00_task}
+\input{sections/01_data_cleaning}
+\input{sections/02_customers_features}
+\input{sections/03_feature_selection}
+\input{sections/04_model_assessment}
+\input{sections/05_prediction}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,28 @@
+% Figure 1 — pipeline. Edit the text inside the braces only.
+\begin{center}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  st/.style={draw=ink!60, fill=plain, rounded corners=2pt, text width=3.75cm, minimum height=1.25cm,
+             align=center, inner sep=3pt},
+  ft/.style={st, draw=foldline, fill=fold},
+  ar/.style={-{Stealth[length=4pt]}, ink, semithick},
+  node distance=3mm and 3mm]
+  \node[st] (s1) {\textbf{1 Load}\\ train, test, clientes;\\ schema checks};
+  \node[st, right=of s1] (s2) {\textbf{2 Clean (row-wise)}\\ $10^9$ sentinels, negatives $\to$ missing;\\ 65 empty rows dropped; 3 consistency rules};
+  \node[st, right=of s2] (s3) {\textbf{3 Engineer}\\ month, weekday;\\ join 3 clientes columns;\\ identifiers removed};
+  \node[ft, right=of s3] (s4) {\textbf{4 Select (fold-train)}\\ Spearman/MI redundancy filter;\\ RFECV on inner time folds;\\ two noise controls};
+  \node[ft, below=7mm of s1] (s5) {\textbf{5 Pre-process (fold-train)}\\ median + indicator, log1p, scaling;\\ one-hot, rare levels grouped};
+  \node[ft, right=of s5] (s6) {\textbf{6 Model + cutoff $\tau$}\\ L2 logistic regression, $C=0.1$;\\ $\tau$ tuned on inner out-of-fold rows};
+  \node[st, right=of s6] (s7) {\textbf{7 Assess}\\ 6 time blocks, 90-day gap;\\ customer-disjoint check;\\ vs.\ always-positive baseline};
+  \node[st, right=of s7] (s8) {\textbf{8 Predict}\\ refit on all train rows;\\ pooled $\tau$; 986 test rows\\ $\to$ Version04};
+  \draw[ar] (s1) -- (s2);
+  \draw[ar] (s2) -- (s3);
+  \draw[ar] (s3) -- (s4);
+  \draw[ar] (s4.south) -- ++(0,-2.5mm) -| (s5.north);
+  \draw[ar] (s5) -- (s6);
+  \draw[ar] (s6) -- (s7);
+  \draw[ar] (s7) -- (s8);
+\end{tikzpicture}
+\captionof{figure}{Pipeline. Blue stages are fitted on training folds only; nothing is fitted on \texttt{test.csv}.}
+\label{fig:pipeline}
+\end{center}

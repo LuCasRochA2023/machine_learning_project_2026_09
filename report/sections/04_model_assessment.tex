@@ -1,0 +1,72 @@
+% Owner: Saad. Rewrite in your own words; keep the numbers unless the notebook changes.
+% The random-split sentence needs one notebook cell that reproduces it, or it must go.
+\section{Model and assessment}
+\textbf{Validation.} Rows are sorted by date and cut into six contiguous blocks on whole dates; each block
+is validated by a model trained on all earlier blocks, after removing training rows within 90 days of the
+validation start, so no training label depends on a purchase inside the validation window
+\citep[p.~19]{T04}. A customer-disjoint GroupKFold is a second check. An early team baseline shows why
+this matters: logistic regression on a random 80/20 split reached F1 0.741, below the 0.767 of the
+always-positive prediction on the same rows.
+
+\textbf{Model and cutoff.} We use L2 logistic regression \citep{T05}: it is the simplest model every member
+can explain, and its coefficients can be read. Because F1 rewards predicting ``yes'', the cutoff $\tau$ is
+tuned inside each training fold on inner out-of-fold probabilities, never on its own validation block
+\citep[p.~41]{T04}. Six class algorithms were compared with the same pipeline (Figure~\ref{fig:models});
+logistic regression and random forest tie, and we keep the more interpretable one. Its strength $C=0.1$
+comes from a ROC-AUC grid on inner time folds; nested cross-validation \citep[p.~21]{T04}, which repeats
+that grid inside every outer fold, gives F1 0.748.
+
+\begin{figure}[h]
+\begin{minipage}[c]{0.55\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  scale only axis, width=4.9cm, height=3.3cm,
+  xmin=0.63, xmax=0.775,
+  xtick={0.64,0.68,0.72,0.76},
+  xticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2,font=\scriptsize},
+  ytick=data, symbolic y coords={Decision tree,Hist.\ gradient boosting,Gaussian naive Bayes,k-nearest neighbours,Random forest,Logistic regression,{LR, tuned $C$ (nested)}},
+  yticklabel style={font=\scriptsize},
+  enlarge y limits=0.08,
+  axis line style={ink!50}, tick style={ink!50},
+  xmajorgrids, grid style={ink!12},
+  extra x ticks={0.7215}, extra x tick labels={},
+  extra x tick style={grid=major, major grid style={dashed, ink!70}},
+  xlabel={out-of-fold F1, time blocks}, xlabel style={font=\scriptsize},
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.style={font=\tiny, anchor=west, xshift=1pt, text=ink},
+]
+\addplot[only marks, mark=*, mark size=2.2pt, color=foldline] coordinates {
+  (0.7483,{LR, tuned $C$ (nested)}) [0.748]
+  (0.7404,Logistic regression) [0.740]
+  (0.7402,Random forest) [0.740]
+  (0.7294,k-nearest neighbours) [0.729]
+  (0.7288,Gaussian naive Bayes) [0.729]
+  (0.7282,Hist.\ gradient boosting) [0.728]
+  (0.6496,Decision tree) [0.650]
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.42\textwidth}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Out-of-fold result & F1 \\
+\midrule
+Logistic regression, time blocks & 0.740 \\
+Always positive, same rows & 0.722 \\
+Customer-disjoint check & 0.749 \\
+Tuned $C$, nested & 0.748 \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize $\tau$ per fold: 0.27, 0.22, 0.47, 0.35, 0.34.
+\end{minipage}
+\caption{Six algorithms on the same time blocks; dashed line = always-positive baseline (0.722).}
+\label{fig:models}
+\end{figure}
+
+The margin over the baseline is small (+0.019, nested +0.027), so we claim a modest effect only. The two
+splitters agree within 0.01, so the customer overlap does not inflate the time-ordered estimate.

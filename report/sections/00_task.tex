@@ -1,0 +1,8 @@
+% Owner: Leo. Rewrite in your own words; keep the numbers unless the notebook changes.
+\section*{Task and data}
+We predict whether a customer buys again within 90 days of a purchase (\texttt{repeat\_purchase\_90d}).
+\texttt{train.csv} holds 6{,}534 purchase occasions of 610 customers; \texttt{test.csv} holds 986 later
+occasions, about three months after the training period. 94.5\,\% of test rows belong to customers who
+also appear in train, so the history columns carry most of the signal. The metric is F1 on the positive
+class with hard labels. Because 56\,\% of training rows are positive, predicting ``everyone repeats''
+already scores $F_1 = 2p/(1+p) = 0.717$; every result below is compared with that baseline.

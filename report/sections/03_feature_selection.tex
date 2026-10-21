@@ -1,0 +1,13 @@
+% Owner: Leo. Rewrite in your own words; keep the numbers unless the notebook changes.
+\section{Feature selection}
+Identifier-like columns (\texttt{ID}, \texttt{customer\_id}, raw date, \texttt{document\_series}) never enter.
+Two noise controls do: the supplied \texttt{random\_noise} and a seeded shuffled control column. Selection
+runs inside every training fold in two steps. First, a redundancy filter: of each pair with Spearman
+$|\rho| > 0.95$ it keeps the column with higher mutual information with the target. Because of the
+accounting identities (Section~1), only \texttt{Total Desc\_ Linha} survives from the nine invoice columns.
+Second, recursive feature elimination with cross-validation \citep{guyon2002,T03} on inner time-ordered
+folds, scored by PR-AUC because it needs no cutoff; a column stays only if its importance beats both noise
+controls. The final set is the 11 features kept in more than half of the outer folds: \texttt{Total Desc\_
+Linha}, prior mean, minimum and maximum purchase value, \texttt{prior\_std\_gap\_days},
+\texttt{prior\_purchase\_count}, purchase counts over 30, 90, 180 and 365 days, and
+\texttt{customer\_tenure\_days}. Neither noise control was ever kept.

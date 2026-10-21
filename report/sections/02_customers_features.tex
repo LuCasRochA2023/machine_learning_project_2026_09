@@ -1,0 +1,12 @@
+% Owner: Lucas R. Rewrite in your own words; keep the numbers unless the notebook changes.
+\section{Customer table and features}
+\texttt{clientes.csv} is left-joined on its unique key \texttt{customer\_id}; the row count is unchanged
+and every train and test row finds its customer. We keep only country, commercial region and island:
+they have few levels, while the other columns are identifiers or half empty. \texttt{customer\_since\_year}
+is dropped because tenure already measures it and a raw year cannot extrapolate to recent customers. For
+the same reason the purchase date contributes month and weekday only; a purchase-year feature, proposed
+during our pre-processing work, was not used because test years lie outside the training range.
+Numeric columns get median imputation with a missing indicator, \texttt{log1p} (27 of 29 numeric
+columns are skewed) and standard scaling; nominal columns get one-hot encoding with rare and unseen
+levels grouped (\texttt{transport\_method} has 80 levels in train, 29 in test). All of this sits in one
+scikit-learn pipeline \citep{pedregosa2011}, so it is refitted on each training fold.

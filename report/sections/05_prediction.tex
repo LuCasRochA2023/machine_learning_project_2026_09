@@ -1,0 +1,7 @@
+% Owner: Leo. Rewrite in your own words; fill \kagglepublic in main.tex after the upload.
+\section{Prediction and reproduction}
+The final model is refitted on all cleaned training rows with the 11 consensus features, $C=0.1$ and the
+pooled cutoff $\tau = 0.39$, then scores all 986 test rows with \texttt{ID} unchanged
+(\texttt{ML\_Group\_31\_Version04.csv}; public leaderboard F1 \kagglepublic, Kaggle's sample-submission
+benchmark 0.779). The notebook prints a hash of these labels, so the Kaggle file can be traced to the
+code that produced it. All seeds come from one settings object, and the notebook reruns top to bottom.

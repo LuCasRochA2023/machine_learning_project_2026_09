@@ -40,7 +40,7 @@ Each slot owner leads the questions on that part; every member still answers que
 - Hand-in: notebook + 2-page PDF (`Homework_Group31.*`) and a Kaggle CSV, by 26.10.2026 17:59. Briefs: `docs/brief/`.
 
 ## Data dictionary
-Files are in `data/raw/`. These are the Kaggle competition files, committed for team use only, so the repository must stay private. `data/sample/` is a small deterministic subset for tests and `make reproduce`.
+Download the Kaggle competition files into `data/raw/` (not committed). `data/sample/` is a small deterministic subset for tests and `make reproduce`.
 
 | File | Rows × columns | Content |
 |---|---|---|

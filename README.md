@@ -11,15 +11,18 @@
 
 ### What is where
 
-This branch adds `Group31_RepeatPurchase.ipynb` and `tests/` and extends this README; every other file is as on `main`.
+This branch adds `Group31_RepeatPurchase.ipynb`, `preprocessing.py` and `tests/` and extends this README; every other file is as on `main`.
 
 | Path | What it is for |
 |---|---|
 | `Group31_RepeatPurchase.ipynb` | The final group notebook, saved with its outputs |
+| `preprocessing.py` | The course practicals' file of weeks 6 to 10, unchanged: `FoldPreprocessor`, `PreparedEstimator` and `CachedSearchCV`, which the notebook imports |
 | `tests/` | Tests of the final notebook's code |
 | `tests/test_cleaning.py` | Tests of `year_spend()`, section 2 |
 | `tests/test_predict_new.py` | Tests of `predict_new()`, part V |
 | `tests/test_benchmark.py` | Tests of the benchmark, recipe and feature selection, sections 6 and 7 |
+| `tests/test_course_folds.py` | Tests that every search with the course's classes runs on the purged time folds, never on random folds |
+| `tests/test_tested_elements.py` | Tests of `short_gap_share()`, part IV's tested elements |
 | `notebooks/` | The team's working notebooks and their files |
 | `notebooks/data.ipynb` | Cleans `clientes.csv` and writes `data/customers_cleaned.csv` |
 | `notebooks/exploration_train.ipynb` | Task 1's exploratory analysis of `train.csv` |
@@ -38,8 +41,8 @@ This branch adds `Group31_RepeatPurchase.ipynb` and `tests/` and extends this RE
 ### Running the notebook
 
 1. **Data:** put the competition's `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` in `data/raw/`. Git ignores `data/`, so they stay local.
-2. **Environment:** `environment.yml` lacks packages the notebook needs: scikit-learn, SciPy and Matplotlib, which it imports, and Jinja2, which pandas needs for the styled table in part II. The tests also need pytest. The saved outputs come from Python 3.13.5.
-3. **Order:** run all cells from the top. Paths are relative to the notebook's folder, the repository root. A full run took 11 to 15 minutes on Leo's laptop and writes `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the values the text prints; `.gitignore` covers neither.
+2. **Environment:** `environment.yml` lacks packages the notebook needs: scikit-learn, SciPy and Matplotlib, which it imports, and Jinja2, which pandas needs for the styled table in part II. `preprocessing.py` also imports tqdm, category-encoders and joblib. The tests also need pytest. The saved outputs come from Python 3.13.5.
+3. **Order:** run all cells from the top. Paths are relative to the notebook's folder, the repository root, where `preprocessing.py` must stay. A full run took 15 to 16 minutes on Leo's laptop and writes `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the values the text prints; `.gitignore` covers neither.
 
 ### Tests
 
@@ -49,11 +52,13 @@ The tests read the code from the notebook's cells and build their own small data
 python -m pytest tests
 ```
 
-All 48 tests pass in the environment that produced the saved outputs.
+All 62 tests pass in the environment that produced the saved outputs.
 
 - `tests/test_cleaning.py`, 8 tests: `year_spend()` rebuilds `spend_365d` from the customer's purchases of the year before; they check the window's edges, later and same-day purchases, other customers, years only partly on file, missing amounts, rounding, and that the label never changes the sum.
 - `tests/test_predict_new.py`, 5 tests: `predict_new()` keeps `sample_submission.csv`'s ID order, predicts 1 for a probability at the cutoff, and refuses differing IDs or a missing probability.
 - `tests/test_benchmark.py`, 35 tests: on synthetic time-ordered data, no step reads a label after its fold's training rows; the inner folds, cutoffs and recipe steps work as designed; summaries and fold comparisons match hand calculations.
+- `tests/test_course_folds.py`, 11 tests: no cell calls the course file's own splitter, `outer_splitter`, sets calibration on `PreparedEstimator` or gives `CachedSearchCV` folds other than the purged time folds.
+- `tests/test_tested_elements.py`, 3 tests: `short_gap_share()` counts only gaps before each purchase, never a same-day purchase as an earlier one, and keeps customers apart.
 
 ### Status
 

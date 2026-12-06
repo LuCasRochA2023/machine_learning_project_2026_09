@@ -20,12 +20,13 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
 NOTEBOOK = Path(__file__).resolve().parents[1] / "Group31_RepeatPurchase.ipynb"
+sys.path.insert(0, str(NOTEBOOK.parent))  # the course file the cells import sits beside it
 # What the tests read from the notebook: the benchmark, its table, its steps and what they call
 SHARED = {
     *("TAIL", "CUTOFFS", "MIN_INNER_ROWS", "MIN_INNER_FOLDS", "PREDICTIONS", "PARTS", "MAX_ITER"),
-    *("kept_inner", "full_name", "searched", "scored", "benchmark", "summary", "compare", "table"),
-    *("log1p_at", "as_text", "Recipe", "Clamp", "candidate", "prepared", "redundant"),
-    *("importance", "Selection"),
+    *("kept_inner", "full_name", "searched", "scored", "graded", "benchmark", "summary", "compare"),
+    "table",
+    *("Recipe", "Clamp", "candidate", "redundant", "importance", "Selection"),
 }
 
 
@@ -41,7 +42,7 @@ def defines(node, names):
 
 def notebook_part(names):
     """The notebook's imports and its definitions of names, run in cell order as one module, which
-    sys.modules holds, so the search's cache can pickle the classes it defines."""
+    sys.modules holds like an imported module."""
     part = sys.modules.setdefault("group31_notebook", types.ModuleType("group31_notebook"))
     for cell in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]:
         if cell["cell_type"] == "code":
@@ -135,7 +136,7 @@ def test_the_cutoff_tool_on_the_kept_inner_folds(data):
     X, y, splits, inner = data
     result = logistic(X, y, splits, inner)
     for fold, ((train, valid), folds) in enumerate(zip(splits, inner, strict=True), start=1):
-        candidate = bench.prepared(StandardScaler(), LogisticRegression())
+        candidate = bench.PreparedEstimator(StandardScaler(), LogisticRegression())
         tool = TunedThresholdClassifierCV(
             candidate, scoring="f1", thresholds=bench.CUTOFFS, cv=kept(folds)
         ).fit(X[COLUMNS].iloc[train], y.iloc[train])
@@ -183,7 +184,7 @@ def test_a_grid_given_as_cutoff_is_searched(data):
     result = logistic(X, y, splits, inner, cutoff=GATE)
     assert result["cutoff"].isin(GATE).all()
     for fold, ((train, _), folds) in enumerate(zip(splits, inner, strict=True), start=1):
-        candidate = bench.prepared(StandardScaler(), LogisticRegression())
+        candidate = bench.PreparedEstimator(StandardScaler(), LogisticRegression())
         tool = TunedThresholdClassifierCV(
             candidate, scoring="f1", thresholds=GATE, cv=kept(folds)
         ).fit(X[COLUMNS].iloc[train], y.iloc[train])
@@ -195,7 +196,7 @@ def test_a_fixed_cutoff(data):
     result = logistic(X, y, splits, inner, cutoff=0.5)
     assert (result["cutoff"] == 0.5).all()
     for fold, (train, valid) in enumerate(splits, start=1):
-        model = bench.prepared(StandardScaler(), LogisticRegression())
+        model = bench.PreparedEstimator(StandardScaler(), LogisticRegression())
         model.fit(X[COLUMNS].iloc[train], y.iloc[train])
         p = model.predict_proba(X[COLUMNS].iloc[valid])[:, 1]
         assert result.loc[fold, "F1"] == f1_score(y.iloc[valid], (p >= 0.5).astype(int))
@@ -211,15 +212,15 @@ def test_a_grid_value_then_the_cutoff_on_the_same_inner_folds(data):
     assert list(result.columns) == [*scores, *bench.PREDICTIONS]
     for fold, ((train, _), folds) in enumerate(zip(splits, inner, strict=True), start=1):
         fit_X, fit_y = X[COLUMNS].iloc[train], y.iloc[train]
-        candidate = bench.prepared(StandardScaler(), tree)
+        candidate = bench.PreparedEstimator(StandardScaler(), tree)
         grid = {"estimator__ccp_alpha": alphas}
-        # GridSearchCV without the benchmark's cache: the same choice, so the cache changes none
+        # scikit-learn's GridSearchCV fits each setting whole: the course search's choice
         search = GridSearchCV(candidate, grid, scoring="roc_auc", cv=kept(folds), refit=False)
         best = clone(candidate).set_params(**search.fit(fit_X, fit_y).best_params_)
         tool = TunedThresholdClassifierCV(
             best, scoring="f1", thresholds=bench.CUTOFFS, cv=kept(folds)
         ).fit(fit_X, fit_y)
-        assert result.loc[fold, "ccp_alpha"] == best["estimator"].ccp_alpha
+        assert result.loc[fold, "ccp_alpha"] == best.estimator.ccp_alpha
         assert result.loc[fold, "cutoff"] == tool.best_threshold_
 
 
@@ -252,7 +253,7 @@ def test_a_recipe_setting_is_searched_on_the_inner_folds(data):
     result = selection(X, y, splits, inner)
     assert result[KEEP].isin(SELECTED[KEEP]).all()
     for fold, ((train, _), folds) in enumerate(zip(splits, inner, strict=True), start=1):
-        candidate = bench.prepared(selecting(), LogisticRegression())
+        candidate = bench.PreparedEstimator(selecting(), LogisticRegression())
         search = GridSearchCV(candidate, SELECTED, scoring="roc_auc", cv=kept(folds), refit=False)
         search.fit(X[columns].iloc[train], y.iloc[train])
         assert result.loc[fold, KEEP] == search.best_params_[KEEP]
@@ -262,7 +263,7 @@ SEEN = []  # the rows of every fit of WatchedRFE, by y's labels
 
 
 class WatchedRFE(RFE):
-    """RFE that notes the rows of each fit; at module level, so the search's cache can pickle it."""
+    """RFE that notes the rows of each fit."""
 
     def fit(self, X, y, **params):
         SEEN.append(frozenset(y.index))
@@ -388,6 +389,7 @@ def test_the_recipe_learns_its_steps_on_its_own_rows(purchases):
     recipe = bench.Recipe(skew=1, blank="mode", scaler="standard").fit(X)
     money = list(MONEY)
     assert recipe.logged_ == money  # skewed; the flag and the normal column not
+    assert recipe.helper_.recipe["log1p"] == money  # what the course helper was handed
     assert recipe.learned_ == {"log1p columns": 3, "numeric columns": 5}
     assert recipe.sources_ == ["level"] * 3 + money + ["flag", "even"]
     numbers = X.drop(columns="level").fillna(X.median(numeric_only=True))  # the training median
@@ -404,14 +406,18 @@ def test_a_blank_level_of_its_own_and_every_level_as_text(purchases):
     own = recipe.transform(X)[:, 0]  # "(missing)" sorts before the letters
     assert own.tolist() == X["level"].isna().astype(float).tolist()
     frame = pd.DataFrame({"month": pd.Categorical([1, 12, 2]), "region": ["x", None, "y"]})
-    text = bench.as_text(frame)  # integer levels become text, which sorts "12" before "2"
-    assert text["month"].tolist() == ["1", "12", "2"] and np.isnan(text["region"].iloc[1])
+    text = bench.Recipe(skew=np.inf, blank="own level", scaler="none").fit(frame.assign(even=0.5))
+    # Integer levels become text, which sorts "12" before "2"; a blank becomes a level of its own
+    found = [list(levels) for levels in text.helper_.encoder_.categories_]
+    assert found == [["1", "12", "2"], ["(missing)", "x", "y"]]
 
 
 def test_log1p_sets_a_negative_value_to_zero_first():
-    block = np.array([[-2.0, -2.0], [0.0, 3.0]])
-    assert bench.log1p_at(block, [0]).tolist() == [[0.0, -2.0], [0.0, 3.0]]  # log1p(0) is 0
-    assert block[0, 0] == -2.0  # the input stays as it was
+    X = pd.DataFrame({"money": [-2.0, 0.0, 3.0, 10.0, 100.0], "even": [-2.0, -1.0, 0.0, 1.0, 2.0]})
+    recipe = bench.Recipe(skew=1, blank="mode", scaler="none").fit(X)
+    assert recipe.logged_ == ["money"]  # skewed; the symmetric column not
+    assert recipe.transform(X)[0].tolist() == [0.0, -2.0]  # log1p(0) is 0; the other stays
+    assert X.loc[0, "money"] == -2.0  # the input stays as it was
 
 
 def test_the_clamp_bounds_only_the_values_not_recorded(purchases):
@@ -443,7 +449,7 @@ def test_a_candidate_clamps_before_its_selection_can_drop_the_bounds(purchases):
 
 
 def test_every_setting_is_an_argument():
-    for make in (bench.Clamp, bench.Recipe, bench.candidate, bench.prepared):  # no hidden defaults
+    for make in (bench.Clamp, bench.Recipe, bench.candidate):  # no hidden defaults
         with pytest.raises(TypeError):
             make()
     with pytest.raises(TypeError):  # the selection's size alone has a default, set by the grid
@@ -521,8 +527,8 @@ def test_redundant_drops_the_twin_with_less_information(mixed):
 def test_importance_by_hand(mixed):
     X, y, _, _ = mixed
     columns = ["x1", "x2", "group", "noise"]
-    model = bench.prepared(Coded(), LogisticRegression()).fit(X[columns], y)
-    scaled = model["estimator"].coef_[0] * model["preprocessor"].transform(X[columns]).std(axis=0)
+    model = bench.PreparedEstimator(Coded(), LogisticRegression()).fit(X[columns], y)
+    scaled = model.estimator_.coef_[0] * model.preprocessor_.transform(X[columns]).std(axis=0)
     weight = bench.importance(model, X[columns])
     assert weight["group"] == pytest.approx(np.sqrt(np.mean(scaled[:3] ** 2)))  # three dummies
     assert weight["x1"] == pytest.approx(abs(scaled[3]))

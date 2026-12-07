@@ -6,8 +6,9 @@ CachedSearchCV given a fold count. The split check waives those lines while the 
 practicals' copy, so this test watches the notebook's side: no cell names outer_splitter, none sets
 a calibration, and every CachedSearchCV gets the purged time folds, which purged_folds() cuts and
 inner_folds() and kept_inner() pass on. It follows each cv= back through assignments, loops and
-the calls of the function it sits in. It reads the cells with ast and runs nothing, so it needs no
-course environment.
+the calls of the function it sits in. No estimator turns on early stopping either: scikit-learn
+draws the rows that decide when to stop at random from each fit's rows. It reads the cells with ast
+and runs nothing, so it needs no course environment.
 """
 
 import ast
@@ -200,16 +201,24 @@ def spelled(node):
     return set()
 
 
-def sets_calibration(node):
-    """Whether a node sets a calibration: a keyword, a grid key or an attribute."""
-    if isinstance(node, ast.keyword) and node.arg == "calibration":
-        return not (isinstance(node.value, ast.Constant) and node.value.value is None)
+def sets(node, name, off):
+    """Whether a node sets name to anything but off: a keyword, a grid key or an attribute."""
+    if isinstance(node, ast.keyword) and node.arg == name:
+        return not (isinstance(node.value, ast.Constant) and node.value.value is off)
     if isinstance(node, ast.Dict):
         keys = [k.value for k in node.keys if isinstance(k, ast.Constant)]
-        return any(isinstance(k, str) and k.split("__")[-1] == "calibration" for k in keys)
-    return isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and (
-        node.attr == "calibration"
-    )
+        return any(isinstance(k, str) and k.split("__")[-1] == name for k in keys)
+    return isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and node.attr == name
+
+
+def sets_calibration(node):
+    """Whether a node sets a calibration: a keyword, a grid key or an attribute."""
+    return sets(node, "calibration", None)
+
+
+def sets_early_stopping(node):
+    """Whether a node turns early stopping on: a keyword, a grid key or an attribute."""
+    return sets(node, "early_stopping", False)
 
 
 def findings(cells):
@@ -224,6 +233,8 @@ def findings(cells):
             found.append(f"{where}: outer_splitter, which cuts random folds")
         if sets_calibration(node):
             found.append(f"{where}: a calibration, whose folds are random")
+        if sets_early_stopping(node):
+            found.append(f"{where}: early stopping, whose stopping rows are random")
         if isinstance(node, ast.Call) and spelled(node.func) & search:
             checked += 1
             cv = [k.value for k in node.keywords if k.arg == "cv"]
@@ -260,6 +271,7 @@ CLEAN = [
     "        kept = kept_inner(folds, floor)\n"
     "        searched(PreparedEstimator(r, m, calibration=None), {}, X, y, kept)",
     "benchmark(splits, inner)\nbenchmark(splits[:2], inner[:2])",
+    "boosting = HistGradientBoostingClassifier(early_stopping=False)",
 ]
 BROKEN = {
     "outer_splitter is called": "folds = outer_splitter('classification', 5, 42)",
@@ -271,6 +283,9 @@ BROKEN = {
     "random folds passed down": "benchmark(splits, [KFold(3)] * 5)",
     "an alias": "from preprocessing import CachedSearchCV as Search\nSearch(c, g, cv=3)",
     "the search as a value": "make = CachedSearchCV",
+    "early stopping is on": "mlp = MLPClassifier(early_stopping=True)",
+    "early stopping is searched": "grid = {'estimator__early_stopping': [True, False]}",
+    "early stopping is set later": "mlp.early_stopping = True",
 }
 
 

@@ -63,7 +63,7 @@ All 62 tests pass in the environment that produced the saved outputs.
 ### Status
 
 - Nothing on this branch is merged into `main` yet.
-- The contribution table under *Group Member Contribution* still reads `open` until the team sends each member's parts and shares.
+- The contribution table under *Group Member Contribution* holds a draft of each member's parts for the team to confirm or change; the shares stay blank until the team agrees them.
 - The notebook's first cell holds no repository URL yet; it comes later.
 
 **AI use:** see the *AI use* line under *Group Member Contribution* in the notebook.

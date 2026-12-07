@@ -30,10 +30,14 @@ def share():
     return notebook_function("short_gap_share", {"np": np, "pd": pd, "HORIZON_DAYS": 90})
 
 
-def history(days, ids, customer=1):
-    """One customer's purchases on these day offsets, sorted by date as the notebook's dated is."""
+def history(days, ids, customer=1, counts=None):
+    """One customer's purchases on these day offsets, sorted by date as the notebook's dated is;
+    counts are their prior_purchase_count, by default one more each: no undated purchase between.
+    """
     dates = pd.Timestamp("2020-01-01") + pd.to_timedelta(days, unit="D")
-    return pd.DataFrame({"customer_id": customer, "purchase_date": dates, "ID": ids})
+    counts = range(len(days)) if counts is None else counts
+    columns = {"customer_id": customer, "purchase_date": dates, "ID": ids}
+    return pd.DataFrame(columns | {"prior_purchase_count": counts})
 
 
 def test_only_gaps_before_the_purchase_count(share):
@@ -48,6 +52,14 @@ def test_a_purchase_on_the_same_day_is_not_earlier(share):
     got = share(history([0, 100, 100, 120], [21, 22, 23, 24]))
     assert np.isnan(got[22]) and np.isnan(got[23])
     assert got[24] == pytest.approx(1 / 2)  # gaps 100 (long) and 0 (short)
+
+
+def test_a_gap_over_an_undated_purchase_and_one_on_the_horizon(share):
+    # the counts jump from 1 to 3: an undated purchase sits between days 30 and 200, so that
+    # gap is two gaps the dates cannot split; 200 to 290 is exactly the horizon, so short
+    got = share(history([0, 30, 200, 290, 400], [51, 52, 53, 54, 55], counts=[0, 1, 3, 4, 5]))
+    assert got[54] == 1.0  # one gap read, 0 to 30, short; 30 to 200 left out
+    assert got[55] == 1.0  # 0 to 30 and 200 to 290, both within the horizon
 
 
 def test_customers_stay_apart(share):

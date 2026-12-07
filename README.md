@@ -36,13 +36,13 @@ This branch adds `Group31_RepeatPurchase.ipynb`, `preprocessing.py` and `tests/`
 
 ### Reading the notebook
 
-`Group31_RepeatPurchase.ipynb` is saved with its outputs, so GitHub shows them without a run. After the title, the contribution table, the abstract and the setup, parts I to V follow the project brief's outline; the last section, *The results in one place*, lists each section's main result.
+`Group31_RepeatPurchase.ipynb` is saved with its outputs, so GitHub shows them without a run. After the title, the contribution table, the abstract and the setup, parts I to V follow the project brief's outline; the last section, *The results in one place*, lists the main results of sections 8 to 12.
 
 ### Running the notebook
 
 1. **Data:** put the competition's `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` in `data/raw/`. Git ignores `data/`, so they stay local.
-2. **Environment:** `environment.yml` lacks packages the notebook needs: scikit-learn, SciPy and Matplotlib, which it imports, and Jinja2, which pandas needs for the styled table in part II. `preprocessing.py` also imports tqdm, category-encoders and joblib. The tests also need pytest. The saved outputs come from Python 3.13.5.
-3. **Order:** run all cells from the top. Paths are relative to the notebook's folder, the repository root, where `preprocessing.py` must stay. A full run took 15 to 16 minutes on Leo's laptop and writes `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the values the text prints; `.gitignore` covers neither.
+2. **Environment:** `environment.yml` lacks packages the notebook needs: scikit-learn, SciPy, Matplotlib and tqdm, which it imports, and Jinja2, which pandas needs for the styled table in part II. `preprocessing.py` also imports category-encoders and joblib. The tests also need pytest. The saved outputs come from Python 3.13.5.
+3. **Order:** run all cells from the top. Paths are relative to the notebook's folder, the repository root, where `preprocessing.py` must stay. A full run took about 20 minutes on Leo's laptop and writes `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the values the text prints; `.gitignore` covers neither.
 
 ### Tests
 
@@ -52,13 +52,13 @@ The tests read the code from the notebook's cells and build their own small data
 python -m pytest tests
 ```
 
-All 62 tests pass in the environment that produced the saved outputs.
+All 66 tests pass in the environment that produced the saved outputs.
 
 - `tests/test_cleaning.py`, 8 tests: `year_spend()` rebuilds `spend_365d` from the customer's purchases of the year before; they check the window's edges, later and same-day purchases, other customers, years only partly on file, missing amounts, rounding, and that the label never changes the sum.
 - `tests/test_predict_new.py`, 5 tests: `predict_new()` keeps `sample_submission.csv`'s ID order, predicts 1 for a probability at the cutoff, and refuses differing IDs or a missing probability.
 - `tests/test_benchmark.py`, 35 tests: on synthetic time-ordered data, no step reads a label after its fold's training rows; the inner folds, cutoffs and recipe steps work as designed; summaries and fold comparisons match hand calculations.
-- `tests/test_course_folds.py`, 11 tests: no cell calls the course file's own splitter, `outer_splitter`, sets calibration on `PreparedEstimator` or gives `CachedSearchCV` folds other than the purged time folds.
-- `tests/test_tested_elements.py`, 3 tests: `short_gap_share()` counts only gaps before each purchase, never a same-day purchase as an earlier one, and keeps customers apart.
+- `tests/test_course_folds.py`, 14 tests: no cell calls the course file's own splitter, `outer_splitter`, sets calibration on `PreparedEstimator` or gives `CachedSearchCV` folds other than the purged time folds, and no estimator turns on early stopping.
+- `tests/test_tested_elements.py`, 4 tests: `short_gap_share()` counts only gaps before each purchase, never a same-day purchase as an earlier one, leaves out a gap across an undated purchase, counts a gap of exactly the horizon as short, and keeps customers apart.
 
 ### Status
 

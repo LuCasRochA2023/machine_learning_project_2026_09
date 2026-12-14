@@ -14,7 +14,7 @@ For every purchase by a wholesale distributor's customers, the notebook predicts
 
 ## Run it
 
-1. Download `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` from the competition's Data tab and put them in `data/raw/` (or beside the notebook).
+1. The hand-in zip already holds the four data files in `data/raw/`. With a copy of the repository instead, download `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` from the competition's Data tab and put them in `data/raw/` (or beside the notebook).
 2. Create the environment and register it as a Jupyter kernel, then pick `ml_group31` as the notebook's kernel (VS Code finds conda environments without the last line). The course's `machine_learning` environment runs the notebook as well.
 
    ```bash
@@ -23,7 +23,9 @@ For every purchase by a wholesale distributor's customers, the notebook predicts
    python -m ipykernel install --user --name ml_group31
    ```
 
-3. Run all cells from the top. A full run takes about 25 minutes on a 16-core machine and longer on a laptop or a busy machine; section 8's search over boosting and the MLP takes the most. It writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
+3. Run all cells from the top. A full run took about 20 minutes on a laptop with 16 processor threads, and 17 minutes on 4 of them; section 8's search over boosting and the MLP takes the most. It writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
+
+   The saved outputs and the Kaggle file come from the 16-thread run. On another thread count or processor, the linear-algebra library adds its sums in a different order, so probabilities change in their last digits, and where two cutoffs or two columns score almost alike, the choice between them can flip. On 4 threads of the same laptop, the final list keeps 24 columns instead of 25, the pooled cutoff is 0.49 instead of 0.48, the holdout F1 is 0.7739 instead of 0.7815, and 13 of the 986 test predictions differ from the Kaggle file.
 
 ## What the notebook does
 

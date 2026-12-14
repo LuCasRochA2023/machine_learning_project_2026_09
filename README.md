@@ -23,7 +23,7 @@ For every purchase by a wholesale distributor's customers, the notebook predicts
    python -m ipykernel install --user --name ml_group31
    ```
 
-3. Run all cells from the top. A full run takes about 20 minutes on a 16-core machine and longer on a laptop or a busy machine; section 8's search over boosting and the MLP takes the most. It writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
+3. Run all cells from the top. A full run takes about 25 minutes on a 16-core machine and longer on a laptop or a busy machine; section 8's search over boosting and the MLP takes the most. It writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
 
 ## What the notebook does
 

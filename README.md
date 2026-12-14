@@ -15,14 +15,15 @@ For every purchase by a wholesale distributor's customers, the notebook predicts
 ## Run it
 
 1. Download `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` from the competition's Data tab and put them in `data/raw/` (or beside the notebook).
-2. Create the environment, then pick it as the notebook's kernel:
+2. Create the environment and register it as a Jupyter kernel, then pick `ml_group31` as the notebook's kernel (VS Code finds conda environments without the last line). The course's `machine_learning` environment runs the notebook as well.
 
    ```bash
    conda env create -f environment.yml
    conda activate ml_group31
+   python -m ipykernel install --user --name ml_group31
    ```
 
-3. Run all cells from the top. A full run takes about 20 minutes and writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
+3. Run all cells from the top. A full run takes about 20 minutes on a 16-core machine and longer on a laptop or a busy machine; section 8's search over boosting and the MLP takes the most. It writes two files: `submissions/ML_Group_31_Version05.csv`, the Kaggle submission, and `metrics.json`, the numbers the text prints.
 
 ## What the notebook does
 

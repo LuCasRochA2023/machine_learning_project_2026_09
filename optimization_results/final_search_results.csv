@@ -1,0 +1,9 @@
+family,group,params,threshold,inner_f1
+Logistic Regression,all,{'C': 0.01},0.44,0.7587774249188015
+Logistic Regression,all,{'C': 0.1},0.43,0.7514091784689637
+Logistic Regression,all,{'C': 1.0},0.27,0.7361078147596325
+Logistic Regression,all,{'C': 10.0},0.18,0.7234936647077611
+Logistic Regression,behavioral,{'C': 0.01},0.45,0.7589371110143062
+Logistic Regression,behavioral,{'C': 0.1},0.44,0.7476245304475435
+Logistic Regression,behavioral,{'C': 1.0},0.36,0.7336956353629045
+Logistic Regression,behavioral,{'C': 10.0},0.35000000000000003,0.72505713593631

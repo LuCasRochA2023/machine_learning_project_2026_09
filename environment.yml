@@ -1,7 +1,8 @@
-name: ml_group31
+name: machine_learning_project_2026_09
 
 channels:
   - conda-forge
+  - defaults
 
 dependencies:
   - python=3.13
@@ -17,3 +18,4 @@ dependencies:
       - category-encoders==2.8.1
       - joblib==1.5.3
       - ipykernel==6.30.1
+

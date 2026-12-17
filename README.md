@@ -12,7 +12,7 @@ For every purchase by a wholesale distributor's customers, we predict whether th
 | `Group31_RepeatPurchase.ipynb` | The full experiment: every comparison that led to those choices, the holdout and the open-ended section, saved with its outputs |
 | `preprocessing.py` | The course's file from the week 10 practical, unchanged; the notebooks import `FoldPreprocessor`, `PreparedEstimator` and `CachedSearchCV` from it |
 | `environment.yml` | The packages the notebooks need |
-| `data/raw/` | `train.csv`, `test.csv`, `clientes.csv` and `sample_submission.csv` |
+| `data/raw/` | `train.csv`, `test.csv`, `clientes.csv` |
 
 ## Run it
 
@@ -26,8 +26,8 @@ For every purchase by a wholesale distributor's customers, we predict whether th
    ```
 
 3. Run all cells from the top.
-   - `final_solutions.ipynb` runs in a few seconds and writes `submissions/ML_Group_31_Version05.csv`, the Kaggle submission.
-   - `Group31_RepeatPurchase.ipynb` runs in about 6 to 20 minutes, depending on the machine; section 8's search over boosting and the MLP takes the most. It writes the same submission file and `metrics.json`, the numbers the text prints.
+   - `final_solutions.ipynb` runs in a few seconds and writes `submissions/ML_Group_31.csv`, the Kaggle submission.
+   - `Group31_RepeatPurchase.ipynb` runs in about 6 to 12 minutes, depending on the machine; section 8's search over boosting and the MLP takes the most. It writes the same submission file and `metrics.json`, the numbers the text prints.
 
    The saved outputs and the Kaggle file come from a run on 16 processor threads. On another thread count or processor, probabilities can change in their last digits, and where two cutoffs or two columns score almost alike, the choice between them can flip. On 4 threads, the holdout F1 was 0.7739 instead of 0.7815, and 13 of the 986 test predictions differed.
 

@@ -2,6 +2,8 @@
 
 Machine Learning group project, Group 31, MSc in Data Science and Advanced Analytics, NOVA IMS, 2026/27: Lucas Carvalho da Rocha, Saad Dennoun, Lucas Monteiro Tobias and Leo Abert.
 
+**Repository:** [github.com/LuCasRochA2023/machine_learning_project_2026_09](https://github.com/LuCasRochA2023/machine_learning_project_2026_09)
+
 For every purchase by a wholesale distributor's customers, we predict whether the same customer buys again within 90 days. The predictions go to the course's Kaggle competition, which scores F1 on the repeats.
 
 ## Files
